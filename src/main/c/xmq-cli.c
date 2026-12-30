@@ -2370,7 +2370,7 @@ bool handle_global_option(const char *arg, XMQCliCommand *command)
     }
     if (!strcmp(arg, "--features"))
     {
-        // The optional parts compiled in, eg "xmq-printing json yaml xslt xsd ixml html".
+        // The optional parts compiled in, eg "xmq-printing json yaml xslt xsd ixml html xpath31 xslt30".
         const char *f = xmqFeatures();
         while (*f == ' ') f++;
         printf("%s\n", f);
@@ -2918,7 +2918,7 @@ bool cmd_help(XMQCliCommand *cmd)
            "  --progress Print parse progress on stderr when parsing with an ixml grammar.\n"
            "  --verbose  Output extra information on stderr.\n"
            "  --version  Output version information and exit.\n"
-           "  --features Print the optional parts compiled in: xmq-printing json yaml xslt xsd ixml html.\n"
+           "  --features Print the optional parts compiled in: xmq-printing json yaml xslt xsd ixml html xpath31 xslt30.\n"
            "  --xmq|--htmq|--xml|--html|--ixml|--json|--yaml|--clines\n"
            "             The input format is auto detected for xmq/xml/json but you can force the input format here.\n"
            "  --ixml=grammar.ixml Parse the content using the supplied grammar file.\n"

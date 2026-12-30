@@ -288,6 +288,7 @@ XPath error : FORG0001 cannot cast xs:string "2024-02-30" to xs:date
 
 select3 is checked against the W3C test suite [QT3](https://github.com/w3c/qt3tests)
 (`make test_qt3`, with xmqj `make test_qt3_xmqj`) and against Saxon (`make test_saxon`).
-`fn:transform` runs a stylesheet with the XSLT 3.0 engine. select3 does not implement the namespace axis, `fn:load-xquery-module`,
+`fn:transform` runs a stylesheet with the XSLT 3.0 engine, see [README_XSLT3.md](README_XSLT3.md).
+select3 does not implement the namespace axis, `fn:load-xquery-module`,
 a schema-aware type system, or the static typing feature. An `xs:decimal` has at most 38 digits. The known limitations are listed
 in [TODO.md](TODO.md), and `xmq :help select3` gives a summary.

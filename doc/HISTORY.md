@@ -942,3 +942,8 @@ messages and `xslt30` in `--features`. `make testcj` runs them too, with the com
 
 42462 fuzz inputs through `xmq` and `xmqj`: they found one bug, an error while a key was built spoiled the key in `xmqj` (fixed). On documents of 16 and
 48 MB `xmqj` takes 1.3 to 2.6 times the time of `xmq`, and the time of both grows with the size.
+
+## 2026-12-30 A tutorial for XSLT 3.0
+
+`doc/README_XSLT3.md`. `tests/test_tutorials.sh` runs the examples of both tutorials with `xmq` and `xmqj`. It found that `xmqj` printed
+the error of a stylesheet, schema or package with bad xmq syntax differently (fixed).

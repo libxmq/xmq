@@ -161,7 +161,7 @@ atomic values are separated by a space. A map or an array becomes elements as wh
 read (a map is _ with an element per key, an array _(A)), so to-json prints it as json; a
 function is an error.
 The whole language works, with the functions of F&O 3.1, except the namespace axis, schema
-types and load-xquery-module. Transform runs XSLT 3.0 stylesheets, but not in xmqj.
+types and load-xquery-module. Transform runs XSLT 3.0 stylesheets.
 Documents and texts are read from local files, the static base URI is the current
 directory. The collations are codepoint, html-ascii-case-insensitive and UCA, without
 tailorings for languages, and dates and numbers are formatted in English. An xs:decimal has

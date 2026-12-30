@@ -115,6 +115,10 @@ xmq todos.json :transform todos.xslq :to-html > list.html
 # Apply an xslq transform to generate plain text, ie keep only the text nodes.
 xmq todos.json :transform todosframed.xslq :to-text > list.txt
 
+# A stylesheet of version 2.0 or later runs with XSLT 3.0, see doc/README_XSLT3.md for a tutorial
+# (and doc/README_XPATH3.md for XPath 3.1 with :select3).
+xmq books.xmq :transform titles.xslq heading='My books' :to-xml
+
 # Keep parsed documents by name with --as=NAME and refer to them with xmq:NAME: as the
 # stylesheet, as a package, in xsl:include/xsl:import and in doc()/document().
 # Here main.xslq has xsl:include(href=xmq:common) and reads doc('xmq:cities').
@@ -335,7 +339,7 @@ XMQ_BG=light XMQ_THEME=light+BG=#ffffff,dark+BG=#000000 ./xmq foo.xmq :br
 If you want to add support for xmq to your program, just copy paste
 dist/xmq.h and dist/xmq.c in your source code directory and you are
 done. :-) There are no other dependencies: the xml parser, serializer,
-xpath, xslt 1.0 and xsd 1.0 are part of xmq.c.
+xpath 1.0 and 3.1, xslt 1.0 and 3.0 and xsd 1.0 are part of xmq.c.
 
 ## Building
 

@@ -23,3 +23,5 @@ run_cases "" tests/test_cli_plan.sh "$PROG" "$OUTPUT/cli_plan"
 run_cases "" tests/test_cli_examples.sh "$PROG" "$OUTPUT/cli_examples"
 # The man page documents every command and option of the registry.
 run_script "" tests/test_cli_man.sh "$PROG"
+# The examples of the XPath 3.1 and XSLT 3.0 tutorials print what the tutorials say.
+run_script "" tests/test_tutorials.sh "$PROG" "$OUTPUT"

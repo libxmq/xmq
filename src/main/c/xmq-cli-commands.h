@@ -684,7 +684,7 @@ static const XMQCliCommandDef xmq_cli_commands[] = {
       xmq_cli_args_replace, 1, NULL, 0,
       xmq_cli_examples_replace, 1 },
     { "select3", NULL, "xpath", false, false, false, "Select with an XPath 3.1 expression.",
-      "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\ndocument. The result is copied like for :select, an atomic value becomes a text and adjacent\natomic values are separated by a space. A map or an array becomes elements as when json is\nread (a map is _ with an element per key, an array _(A)), so to-json prints it as json; a\nfunction is an error.\nThe whole language works, with the functions of F&O 3.1, except the namespace axis, schema\ntypes and load-xquery-module. Transform runs XSLT 3.0 stylesheets, but not in xmqj.\nDocuments and texts are read from local files, the static base URI is the current\ndirectory. The collations are codepoint, html-ascii-case-insensitive and UCA, without\ntailorings for languages, and dates and numbers are formatted in English. An xs:decimal has\nat most 38 digits, years at most nine digits and seconds at most nine fraction digits. The\nimplicit timezone is the local timezone, set by the environment variable TZ.\nThe parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,\nNAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in\nFILE (xml, xmq, json...). NAME can have a prefix declared on the root element. The prefixes\ndeclared on the root element are in scope, and its default namespace is the default element\nnamespace (see --default-element-namespace).",
+      "Select with an XPath 3.1 expression (select uses XPath 1.0), the context item is the\ndocument. The result is copied like for :select, an atomic value becomes a text and adjacent\natomic values are separated by a space. A map or an array becomes elements as when json is\nread (a map is _ with an element per key, an array _(A)), so to-json prints it as json; a\nfunction is an error.\nThe whole language works, with the functions of F&O 3.1, except the namespace axis, schema\ntypes and load-xquery-module. Transform runs XSLT 3.0 stylesheets.\nDocuments and texts are read from local files, the static base URI is the current\ndirectory. The collations are codepoint, html-ascii-case-insensitive and UCA, without\ntailorings for languages, and dates and numbers are formatted in English. An xs:decimal has\nat most 38 digits, years at most nine digits and seconds at most nine fraction digits. The\nimplicit timezone is the local timezone, set by the environment variable TZ.\nThe parameters follow the expression: NAME=VALUE binds $NAME to the string VALUE,\nNAME:=VALUE to the XPath 3.1 expression VALUE and NAME@=FILE to the document in\nFILE (xml, xmq, json...). NAME can have a prefix declared on the root element. The prefixes\ndeclared on the root element are in scope, and its default namespace is the default element\nnamespace (see --default-element-namespace).",
       xmq_cli_args_select3, 1, NULL, 0,
       xmq_cli_examples_select3, 2 },
     { "delete3", NULL, "xpath", false, false, false, "Delete the nodes selected by an XPath 3.1 expression.",
@@ -844,7 +844,7 @@ static const char *xmq_cli_registry =
     "        option(name=license help='Print the license and exit.')\n"
     "        option(name=features help='Print the optional parts this xmq was built with and exit.') {\n"
     "            text = '''Print the optional parts this xmq was built with and exit, eg\n"
-    "                          xmq-printing json yaml xslt xsd ixml html\n"
+    "                          xmq-printing json yaml xslt xsd ixml html xpath31 xslt30\n"
     "                        for a build with all of them.'''\n"
     "        }\n"
     "        option(name=check-bg-dark-light help='Exit with 0 for mono, 1 for a dark and 2 for a light terminal background.') {\n"
@@ -1343,7 +1343,7 @@ static const char *xmq_cli_registry =
     "                  read (a map is _ with an element per key, an array _(A)), so to-json prints it as json; a\n"
     "                  function is an error.\n"
     "                  The whole language works, with the functions of F&O 3.1, except the namespace axis, schema\n"
-    "                  types and load-xquery-module. Transform runs XSLT 3.0 stylesheets, but not in xmqj.\n"
+    "                  types and load-xquery-module. Transform runs XSLT 3.0 stylesheets.\n"
     "                  Documents and texts are read from local files, the static base URI is the current\n"
     "                  directory. The collations are codepoint, html-ascii-case-insensitive and UCA, without\n"
     "                  tailorings for languages, and dates and numbers are formatted in English. An xs:decimal has\n"
