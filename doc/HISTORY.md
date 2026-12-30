@@ -867,3 +867,8 @@ the tables of C. A regular expression with too deep nesting is an error in xmq, 
 
 `parse-json`, `json-to-xml`, `xml-to-json`, `doc`, `parse-xml`, `unparsed-text`, uris, collections and random numbers in Java. 17901
 of the 18648 QT3 cases give the same as `xmq`. In xmq `parse-json` no longer accepts a string that ends with a backslash.
+
+## 2026-12-30 Formatting and serialization of XPath 3.1 in xmqj
+
+`format-integer`, `format-number`, `format-date` and `serialize` with all its methods in Java. All 18648 QT3 cases give the same
+as `xmq`. In xmq `day[Dwo]` no longer gives `dayoneth`, and a component that is not an ASCII letter is an error.

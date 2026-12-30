@@ -6052,7 +6052,7 @@ public final class XPath31
 
     /** The normalization forms, by their numbers in XPath31Normalize. */
     // xp3_normalization_form
-    private static final List<String> NORMALIZATION_FORMS = Arrays.asList("NFC", "NFD", "NFKC", "NFKD");
+    static final List<String> NORMALIZATION_FORMS = Arrays.asList("NFC", "NFD", "NFKC", "NFKD");
 
     /** fn:normalize-unicode: the form is trimmed and upper cased, "" leaves the text as it is.
         FULLY-NORMALIZED is NFC of the text, with a space before a composing character at its start. */
@@ -7052,12 +7052,6 @@ public final class XPath31
         }
     }
 
-    // A function of F&O 3.1 that is not ported yet.
-    private static XPath31Error notImplementedFunction(Ast a)
-    {
-        return notImplemented("the function " + a.prefix + ":" + a.local + "#" + a.kids.size());
-    }
-
     // The path of a node (fn:path) //////////////////////////////////////////////////////////
 
     // xp3_node_uri
@@ -7389,6 +7383,100 @@ public final class XPath31
         XmlNode nm = XmlDomApi.nodeNewElement(dom, "non-match", ns);
         XmlDomApi.nodeAppendChild(root, nm);
         appendText(dom, nm, s, from, to);
+    }
+
+    // Formatting ////////////////////////////////////////////////////////////////////////////
+
+    /** Resolve an EQName or lexical QName given as a string at run time (the decimal format
+        name of format-number, the calendar of the date formatting) to { uri, local }, null when
+        it is not one or its prefix is not declared. An unprefixed name is in no namespace. */
+    // xp3_resolve_runtime_qname
+    private static String[] resolveRuntimeQname(Ctx c, String s)
+    {
+        String t = trim(s);
+        if (t.startsWith("Q{"))
+        {
+            int close = t.indexOf('}');
+            if (close < 0 || !isName(t.substring(close + 1), false, false)) return null;
+            return new String[] { t.substring(2, close), t.substring(close + 1) };
+        }
+        String[] q = splitQname(t);
+        if (q == null) return null;
+        if (q[0] == null) return new String[] { null, q[1] };
+        String uri = null;
+        boolean found = false;
+        for (String[] ns : c.st.namespaces)
+        {
+            if (found || !ns[0].equals(q[0])) continue;
+            uri = ns[1];
+            found = true;
+        }
+        for (int i = 0; i < numPredeclared(c.st) && !found; i++)
+        {
+            if (!PREDECLARED[i][0].equals(q[0])) continue;
+            uri = PREDECLARED[i][1];
+            found = true;
+        }
+        return found ? new String[] { uri, q[1] } : null;
+    }
+
+    // xp3_eval_format_function
+    private static Seq evalFormatFunction(Ctx c, Ast a, Focus f)
+    {
+        int n = a.kids.size();
+        switch (a.op)
+        {
+            case FN_FORMAT_INTEGER:
+            {
+                Item it = argTypedOpt(c, a, 0, f, INTEGER);
+                String picture = argStringOne(c, a, 1, f);
+                if (n > 2) argStringOpt(c, a, 2, f);
+                // The picture is checked also for an empty sequence.
+                String r = XPath31Format.formatInteger(it != null ? it.dec : XPath31Decimal.fromInt64(0), picture);
+                return stringResult(it != null ? r : "");
+            }
+            case FN_FORMAT_NUMBER:
+            {
+                Item it = argNumericOpt(c, a, 0, f);
+                String picture = argStringOne(c, a, 1, f);
+                String name = n > 2 ? argStringOpt(c, a, 2, f) : null;
+                String[] q = name != null ? resolveRuntimeQname(c, name) : null;
+                if (name != null && q == null)
+                {
+                    throw raise("FODF1280", "the decimal format name \"" + name + "\" is not a QName with a declared prefix");
+                }
+                DecimalFormat df = q == null ? new DecimalFormat() : null;
+                for (NamedDecimalFormat d : c.st.decimalFormats)
+                {
+                    if (q == null ? d.local == null : d.local != null && d.local.equals(q[1]) && sameUri(d.uri, q[0])) df = d.format;
+                }
+                if (df == null) throw raise("FODF1280", "there is no decimal format named " + name);
+                boolean isDouble = it == null || it.t == DOUBLE || it.t == FLOAT;
+                return stringResult(XPath31Format.formatNumber(isDouble ? null : it.dec, it == null ? Double.NaN : it.d,
+                                                               it != null && it.t == FLOAT, picture, df));
+            }
+            default: // FN_FORMAT_DATE, FN_FORMAT_TIME, FN_FORMAT_DATETIME
+            {
+                int t = a.op == FN_FORMAT_DATE ? DATE : a.op == FN_FORMAT_TIME ? TIME : DATETIME;
+                Item it = argTypedOpt(c, a, 0, f, t);
+                String picture = argStringOne(c, a, 1, f);
+                String language = null, calendar = null;
+                if (n > 2)
+                {
+                    language = argStringOpt(c, a, 2, f);
+                    String cal = argStringOpt(c, a, 3, f);
+                    argStringOpt(c, a, 4, f);
+                    if (cal != null)
+                    {
+                        String[] q = resolveRuntimeQname(c, cal);
+                        if (q == null) throw raise("FOFD1340", "the calendar \"" + cal + "\" is not a QName with a declared prefix");
+                        calendar = q[0] != null && !q[0].isEmpty() ? "" : q[1];
+                    }
+                }
+                if (it == null) return new Seq();
+                return stringResult(XPath31Format.formatDate(it.dt, dateKind(t), picture, language, calendar));
+            }
+        }
     }
 
     // Json //////////////////////////////////////////////////////////////////////////////////
@@ -7954,6 +8042,624 @@ public final class XPath31
         }
     }
 
+    // serialize ////////////////////////////////////////////////////////////////////////////
+
+    private static final String OUTPUT_NS = "http://www.w3.org/2010/xslt-xquery-serialization";
+
+    // The methods after those of XPath31Serialize.
+    private static final int SER_JSON = 10, SER_ADAPTIVE = 11;
+
+    /** Xp3SerOptions. */
+    private static final class SerOptions
+    {
+        final XPath31Serialize.Params ser = new XPath31Serialize.Params();
+        int method = XPath31Serialize.XML;         // A method of XPath31Serialize, SER_JSON or SER_ADAPTIVE.
+        String itemSeparator;                      // null when absent.
+        boolean allowDuplicateNames;
+        int jsonNodeMethod = XPath31Serialize.XML; // A method of XPath31Serialize.
+    }
+
+    // xp3_ser_param_names
+    private static final List<String> SER_PARAM_NAMES = Arrays.asList(
+        "allow-duplicate-names", "byte-order-mark", "cdata-section-elements", "doctype-public",
+        "doctype-system", "encoding", "escape-uri-attributes", "html-version", "include-content-type",
+        "indent", "item-separator", "json-node-output-method", "media-type", "method",
+        "normalization-form", "omit-xml-declaration", "standalone", "suppress-indentation",
+        "undeclare-prefixes", "use-character-maps", "version");
+
+    private static final List<String> SER_METHODS = Arrays.asList("xml", "xhtml", "html", "text");
+
+    /** The method of a method or json-node-output-method parameter, -1 when unknown. */
+    // xp3_ser_method_named
+    private static int serMethodNamed(String name, boolean jsonNode)
+    {
+        if (!jsonNode && name.equals("json")) return SER_JSON;
+        if (!jsonNode && name.equals("adaptive")) return SER_ADAPTIVE;
+        return SER_METHODS.indexOf(name);
+    }
+
+    /** Set a parameter from the map of fn:serialize. */
+    // xp3_ser_param_from_map
+    private static void serParamFromMap(Ctx c, SerOptions o, XMap m, String name)
+    {
+        XPath31Serialize.Params p = o.ser;
+        String fn = "serialize";
+        Seq v = option(c, m, name);
+        if (v == null) return;
+        String what = optionWhat(name, fn);
+        switch (name)
+        {
+            case "allow-duplicate-names": o.allowDuplicateNames = optionBoolean(c, m, name, true, false, fn); break;
+            case "byte-order-mark": p.byteOrderMark = optionBoolean(c, m, name, true, false, fn); break;
+            case "escape-uri-attributes": p.escapeUriAttributes = optionBoolean(c, m, name, true, true, fn); break;
+            case "include-content-type": p.includeContentType = optionBoolean(c, m, name, true, true, fn); break;
+            case "indent": p.indent = optionBoolean(c, m, name, true, false, fn); break;
+            case "omit-xml-declaration": p.omitXmlDeclaration = optionBoolean(c, m, name, true, true, fn); break;
+            case "undeclare-prefixes": p.undeclarePrefixes = optionBoolean(c, m, name, true, false, fn); break;
+            case "standalone":
+            {
+                Seq s = coerce(c, v, newSeqtype(ST_ATOMIC, BOOLEAN, '?'), what);
+                p.standalone = s.n() > 0 ? (s.get(0).b ? 1 : 0) : -1;
+                break;
+            }
+            case "doctype-public":
+            case "doctype-system":
+            {
+                String s = optionString(c, m, name, true, fn);
+                if (s != null && s.isEmpty()) s = null;
+                if (name.equals("doctype-public")) p.doctypePublic = s;
+                else p.doctypeSystem = s;
+                break;
+            }
+            case "encoding":
+            {
+                String s = optionString(c, m, name, true, fn);
+                if (s != null) p.encoding = s;
+                break;
+            }
+            case "media-type": p.mediaType = optionString(c, m, name, true, fn); break;
+            case "normalization-form": p.normalizationForm = optionString(c, m, name, true, fn); break;
+            case "version":
+            {
+                String s = optionString(c, m, name, true, fn);
+                if (s != null) p.version = s;
+                break;
+            }
+            case "item-separator": o.itemSeparator = optionString(c, m, name, true, fn); break;
+            case "html-version":
+            {
+                Seq s = coerce(c, v, newSeqtype(ST_ATOMIC, DECIMAL, '?'), what);
+                if (s.n() > 0) p.htmlVersion = numericValue(s.get(0));
+                break;
+            }
+            case "method":
+            case "json-node-output-method":
+            {
+                boolean jsonNode = name.charAt(0) == 'j';
+                Seq s = atomize(v);
+                if (s.n() == 0) return;
+                if (s.n() > 1) throw raise("XPTY0004", "the " + what + " is a sequence of " + s.n() + " items");
+                Item it = s.get(0);
+                if (it.t == QNAME)
+                {
+                    throw raise("SEPM0016", "the " + what + " Q{" + (it.q.uri != null ? it.q.uri : "") + "}" + it.q.local + " is not a supported serialization method");
+                }
+                if (!isStringlike(it.t)) throw raise("XPTY0004", "the " + what + " is an xs:string or xs:QName, not " + typeName(it.t));
+                int method = serMethodNamed(it.s, jsonNode);
+                if (method < 0) throw raise("SEPM0016", "\"" + it.s + "\" is not a valid " + what);
+                if (jsonNode) o.jsonNodeMethod = method;
+                else o.method = method;
+                break;
+            }
+            case "cdata-section-elements":
+            case "suppress-indentation":
+            {
+                List<XPath31Serialize.Name> names = new ArrayList<>();
+                for (Item it : coerce(c, v, newSeqtype(ST_ATOMIC, QNAME, '*'), what).it) names.add(new XPath31Serialize.Name(it.q.uri, it.q.local));
+                if (name.charAt(0) == 'c') p.cdata = names;
+                else p.suppress = names;
+                break;
+            }
+            default: // use-character-maps
+            {
+                if (v.n() == 0) return;
+                if (v.n() > 1 || v.get(0).t != MAP) throw raise("XPTY0004", "the " + what + " is a map(xs:string, xs:string)");
+                List<XPath31Serialize.CharMap> maps = new ArrayList<>();
+                for (MapEntry e : mapEntries(v.get(0).map()))
+                {
+                    if (!derivesFrom(e.key.t, STRING)) throw raise("XPTY0004", "a key of the " + what + " is " + typeName(e.key.t) + ", not an xs:string");
+                    if (e.value.n() != 1 || !derivesFrom(e.value.get(0).t, STRING))
+                    {
+                        throw raise("XPTY0004", "the value of \"" + e.key.s + "\" in the " + what + " is not one xs:string");
+                    }
+                    if (utf8Length(e.key.s) != 1) throw raise("SEPM0016", "the key \"" + e.key.s + "\" of the " + what + " is not one character");
+                    maps.add(new XPath31Serialize.CharMap(e.key.s.codePointAt(0), e.value.get(0).s));
+                }
+                p.maps = maps;
+            }
+        }
+    }
+
+    /** Resolve a QName of a value attribute with the namespaces of the element e; with
+        useDefault an unprefixed name is in the default namespace. null when it is not one. */
+    // xp3_ser_resolve_qname
+    private static XPath31Serialize.Name serResolveQname(XmlNode e, String s, boolean useDefault)
+    {
+        int colon = s.indexOf(':');
+        String prefix = colon >= 0 ? s.substring(0, colon) : null;
+        String local = s.substring(colon + 1);
+        if (!isName(local, false, false) || (prefix != null && !isName(prefix, false, false))) return null;
+        if (prefix == null && !useDefault) return new XPath31Serialize.Name(null, local);
+        XmlNs ns = XmlDomApi.nsLookupPrefix(e, prefix);
+        String uri = ns != null ? XmlDomApi.nsHref(ns) : null;
+        if (uri != null && uri.isEmpty()) uri = null;
+        return prefix != null && uri == null ? null : new XPath31Serialize.Name(uri, local);
+    }
+
+    private static boolean hasUri(XmlNode n)
+    {
+        String uri = XmlDomApi.nodeNsUri(n);
+        return uri != null && !uri.isEmpty();
+    }
+
+    /** The value attribute of a parameter element, the only attribute in no namespace it may
+        have, and no element children (SEPM0017). */
+    // xp3_ser_param_value
+    private static String serParamValue(XmlNode e, String name)
+    {
+        String value = null;
+        for (XmlAttr at : XmlDomApi.nodeAttrs(e))
+        {
+            XmlNode an = XmlDomApi.attrNode(at);
+            if (hasUri(an)) continue;
+            if (!XmlDomApi.nodeName(an).equals("value"))
+            {
+                throw raise("SEPM0017", "the parameter element " + name + " has the attribute " + XmlDomApi.nodeName(an));
+            }
+            value = stringValue(an);
+        }
+        for (XmlNode k = firstChild(e); k != null; k = nextSibling(k))
+        {
+            if (XmlDomApi.nodeKind(k) == XmlDomApi.ELEMENT) throw raise("SEPM0017", "the parameter element " + name + " has an element child");
+        }
+        if (value == null) throw raise("SEPM0017", "the parameter element " + name + " has no value attribute");
+        return value;
+    }
+
+    /** The element children of a parameter element, that cannot have text or attributes in no namespace. */
+    private static List<XmlNode> serElements(XmlNode e, String name)
+    {
+        for (XmlAttr at : XmlDomApi.nodeAttrs(e))
+        {
+            if (!hasUri(XmlDomApi.attrNode(at))) throw raise("SEPM0017", "the " + name + " element cannot have the attribute " + XmlDomApi.attrName(at));
+        }
+        List<XmlNode> r = new ArrayList<>();
+        for (XmlNode k = firstChild(e); k != null; k = nextSibling(k)) if (XmlDomApi.nodeKind(k) == XmlDomApi.ELEMENT || isText(k)) r.add(k);
+        return r;
+    }
+
+    private static boolean serIsText(XmlNode k, String name)
+    {
+        if (!isText(k)) return false;
+        if (!trim(stringValue(k)).isEmpty()) throw raise("SEPM0017", "the " + name + " element contains text");
+        return true;
+    }
+
+    // xp3_ser_character_maps
+    private static void serCharacterMaps(SerOptions o, XmlNode e)
+    {
+        List<XPath31Serialize.CharMap> maps = new ArrayList<>();
+        for (XmlNode k : serElements(e, "use-character-maps"))
+        {
+            if (serIsText(k, "use-character-maps")) continue;
+            if (!OUTPUT_NS.equals(XmlDomApi.nodeNsUri(k)) || !XmlDomApi.nodeName(k).equals("character-map"))
+            {
+                throw raise("SEPM0017", "the use-character-maps element cannot contain the element " + XmlDomApi.nodeName(k));
+            }
+            String ch = null, str = null;
+            for (XmlAttr at : XmlDomApi.nodeAttrs(k))
+            {
+                XmlNode an = XmlDomApi.attrNode(at);
+                if (hasUri(an)) continue;
+                if (XmlDomApi.nodeName(an).equals("character")) ch = stringValue(an);
+                else if (XmlDomApi.nodeName(an).equals("map-string")) str = stringValue(an);
+                else throw raise("SEPM0017", "the character-map element cannot have the attribute " + XmlDomApi.nodeName(an));
+            }
+            if (ch == null || str == null || utf8Length(ch) != 1)
+            {
+                throw raise("SEPM0017", "a character-map element needs a character of one character and a map-string");
+            }
+            for (XPath31Serialize.CharMap m : maps)
+            {
+                if (m.ch == ch.codePointAt(0)) throw raise("SEPM0018", "the character \"" + ch + "\" has two character maps");
+            }
+            maps.add(new XPath31Serialize.CharMap(ch.codePointAt(0), str));
+        }
+        o.ser.maps = maps;
+    }
+
+    /** Set the parameters from an output:serialization-parameters element (Serialization 3.1
+        section 3.1): SEPM0017 for an element that is not valid, SEPM0019 for a parameter given
+        twice. */
+    // xp3_ser_params_from_element
+    private static void serParamsFromElement(Ctx c, SerOptions o, XmlNode root)
+    {
+        Set<List<String>> seen = new HashSet<>();
+        for (XmlNode e : serElements(root, "serialization-parameters"))
+        {
+            if (serIsText(e, "serialization-parameters")) continue;
+            String name = XmlDomApi.nodeName(e);
+            if (!seen.add(Arrays.asList(hasUri(e) ? XmlDomApi.nodeNsUri(e) : "", name)))
+            {
+                throw raise("SEPM0019", "the serialization parameter " + name + " is given twice");
+            }
+            if (!hasUri(e)) throw raise("SEPM0017", "the serialization parameter " + name + " is in no namespace");
+            if (!XmlDomApi.nodeNsUri(e).equals(OUTPUT_NS)) continue;
+            if (!SER_PARAM_NAMES.contains(name)) throw raise("SEPM0017", "there is no serialization parameter " + name);
+            if (name.equals("use-character-maps")) serCharacterMaps(o, e);
+            else serParamFromElement(c, o, e, name, serParamValue(e, name));
+        }
+    }
+
+    // xp3_ser_params_from_element, one parameter with a value.
+    private static void serParamFromElement(Ctx c, SerOptions o, XmlNode e, String name, String value)
+    {
+        XPath31Serialize.Params p = o.ser;
+        String t = trim(value);
+        // xp3_ser_yes_no
+        boolean yes = t.equals("yes") || t.equals("true") || t.equals("1");
+        boolean valid = yes || t.equals("no") || t.equals("false") || t.equals("0");
+        switch (name)
+        {
+            case "allow-duplicate-names": o.allowDuplicateNames = yes; break;
+            case "byte-order-mark": p.byteOrderMark = yes; break;
+            case "escape-uri-attributes": p.escapeUriAttributes = yes; break;
+            case "include-content-type": p.includeContentType = yes; break;
+            case "indent": p.indent = yes; break;
+            case "omit-xml-declaration": p.omitXmlDeclaration = yes; break;
+            case "undeclare-prefixes": p.undeclarePrefixes = yes; break;
+            case "standalone":
+                if (t.equals("omit"))
+                {
+                    p.standalone = -1;
+                    return;
+                }
+                p.standalone = yes ? 1 : 0;
+                break;
+            case "doctype-public": p.doctypePublic = value.isEmpty() ? null : value; return;
+            case "doctype-system": p.doctypeSystem = value.isEmpty() ? null : value; return;
+            case "encoding": p.encoding = t; return;
+            case "media-type": p.mediaType = value; return;
+            case "normalization-form": p.normalizationForm = t; return;
+            case "version": p.version = value; return;
+            case "item-separator": o.itemSeparator = value; return;
+            case "html-version":
+            {
+                Item[] d = new Item[1];
+                if (castAtomic(c.st, stringItem(STRING, value), DECIMAL, d) != null)
+                {
+                    throw raise("SEPM0017", "\"" + value + "\" is not a valid html-version");
+                }
+                p.htmlVersion = numericValue(d[0]);
+                return;
+            }
+            case "method":
+            case "json-node-output-method":
+            {
+                boolean jsonNode = name.charAt(0) == 'j';
+                if (t.indexOf(':') >= 0)
+                {
+                    if (serResolveQname(e, t, false) == null) throw raise("SEPM0017", "\"" + value + "\" is not a valid " + name);
+                    throw raise("SEPM0016", "the " + name + " " + t + " is not a supported serialization method");
+                }
+                int method = serMethodNamed(t, jsonNode);
+                if (method < 0) throw raise("SEPM0017", "\"" + value + "\" is not a valid " + name);
+                if (jsonNode) o.jsonNodeMethod = method;
+                else o.method = method;
+                return;
+            }
+            default: // cdata-section-elements, suppress-indentation
+            {
+                List<XPath31Serialize.Name> names = new ArrayList<>();
+                for (String token : tokens(value))
+                {
+                    XPath31Serialize.Name q = serResolveQname(e, token, true);
+                    if (q == null) throw raise("SEPM0017", "\"" + token + "\" is not a valid QName of " + name);
+                    names.add(q);
+                }
+                if (name.charAt(0) == 'c') p.cdata = names;
+                else p.suppress = names;
+                return;
+            }
+        }
+        if (!valid) throw raise("SEPM0017", "\"" + value + "\" is not a valid value of " + name);
+    }
+
+    /** The parameters of fn:serialize: argument 1 is an output:serialization-parameters
+        element, a map, or empty. */
+    // xp3_ser_options
+    private static SerOptions serOptions(Ctx c, Ast a, Focus f)
+    {
+        SerOptions o = new SerOptions();
+        Seq s = a.kids.size() < 2 ? new Seq() : eval(c, a.kids.get(1), f);
+        if (s.n() == 0) return o;
+        if (s.n() > 1) throw raise("XPTY0004", "the parameters of fn:serialize are one element or map, not " + s.n() + " items");
+        Item it = s.get(0);
+        if (it.t == MAP)
+        {
+            for (String name : SER_PARAM_NAMES) serParamFromMap(c, o, it.map(), name);
+            return o;
+        }
+        if (it.t == NODE && XmlDomApi.nodeKind(it.n) == XmlDomApi.ELEMENT && XmlDomApi.nodeName(it.n).equals("serialization-parameters") &&
+            OUTPUT_NS.equals(XmlDomApi.nodeNsUri(it.n)))
+        {
+            serParamsFromElement(c, o, it.n);
+            return o;
+        }
+        throw raise("XPTY0004", "the parameters of fn:serialize are an output:serialization-parameters element or a map, not " +
+                    (it.t == NODE ? "this node" : typeName(it.t)));
+    }
+
+    /** s with the character maps applied, as the text method writes it. */
+    // xp3_ser_mapped
+    private static String serMapped(XPath31Serialize.Params p, String s)
+    {
+        if (p.maps.isEmpty()) return s;
+        StringBuilder b = new StringBuilder();
+        s.codePoints().forEach(cp ->
+        {
+            String m = p.charMap(cp);
+            if (m != null) b.append(m);
+            else b.appendCodePoint(cp);
+        });
+        return b.toString();
+    }
+
+    /** A string of the json method: the character maps, then the JSON escapes. A character
+        that the encoding cannot represent is escaped too. */
+    // xp3_ser_json_string
+    private static void serJsonString(StringBuilder b, XPath31Serialize.Params p, String s, int maxCp)
+    {
+        b.append('"');
+        for (int i = 0; i < s.length(); )
+        {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            String m = p.charMap(cp);
+            int two = "\"\\/\b\f\n\r\t".indexOf(cp);
+            if (m != null) b.append(m);
+            else if (two >= 0) b.append('\\').append("\"\\/bfnrt".charAt(two));
+            else if (cp <= 31 || (cp >= 127 && cp <= 159) || cp > maxCp)
+            {
+                for (char ch : Character.toChars(cp)) b.append(String.format("\\u%04X", (int)ch));
+            }
+            else b.appendCodePoint(cp);
+        }
+        b.append('"');
+    }
+
+    // xp3_ser_json_newline
+    private static void serJsonNewline(StringBuilder b, SerOptions o, int level)
+    {
+        if (!o.ser.indent) return;
+        b.append('\n');
+        for (int i = 0; i < level; i++) b.append("  ");
+    }
+
+    // xp3_ser_json_item
+    private static void serJsonItem(StringBuilder b, SerOptions o, Item it, int level, int maxCp)
+    {
+        if (level > MAX_DEPTH) throw raise("XPDY0130", "the value of fn:serialize is nested deeper than " + MAX_DEPTH + " levels");
+        if (it.t == MAP)
+        {
+            Set<String> names = new HashSet<>();
+            b.append('{');
+            for (MapEntry e : mapEntries(it.map()))
+            {
+                String key = toString(e.key);
+                if (names.contains(key) && !o.allowDuplicateNames) throw raise("SERE0022", "two keys of the map have the string value \"" + key + "\"");
+                if (!names.isEmpty()) b.append(',');
+                names.add(key);
+                serJsonNewline(b, o, level + 1);
+                serJsonString(b, o.ser, key, maxCp);
+                b.append(o.ser.indent ? ": " : ":");
+                serJsonValue(b, o, e.value, level + 1, maxCp);
+            }
+            if (!names.isEmpty()) serJsonNewline(b, o, level);
+            b.append('}');
+        }
+        else if (it.t == ARRAY)
+        {
+            Seq[] members = it.members();
+            b.append('[');
+            for (int i = 0; i < members.length; i++)
+            {
+                if (i > 0) b.append(',');
+                serJsonNewline(b, o, level + 1);
+                serJsonValue(b, o, members[i], level + 1, maxCp);
+            }
+            if (members.length > 0) serJsonNewline(b, o, level);
+            b.append(']');
+        }
+        else if (it.t == FUNCTION) throw raise("SERE0021", "the json method cannot serialize a function");
+        else if (it.t == NODE)
+        {
+            if (isAttrOrNs(it.n)) throw raise("SENR0001", "an attribute or namespace node cannot be serialized");
+            XPath31Serialize.Params np = new XPath31Serialize.Params();
+            np.method = o.jsonNodeMethod;
+            serJsonString(b, o.ser, XPath31Serialize.serialize(np, List.of(it.n)), maxCp);
+        }
+        else if (it.t == BOOLEAN) b.append(it.b);
+        else if (isNumeric(it.t))
+        {
+            if ((it.t == DOUBLE || it.t == FLOAT) && (Double.isNaN(it.d) || Double.isInfinite(it.d)))
+            {
+                throw raise("SERE0020", "the json method cannot serialize the number " + toString(it));
+            }
+            b.append(toString(it));
+        }
+        else serJsonString(b, o.ser, toString(it), maxCp);
+    }
+
+    // xp3_ser_json_value
+    private static void serJsonValue(StringBuilder b, SerOptions o, Seq s, int level, int maxCp)
+    {
+        if (s.n() == 0) b.append("null");
+        else if (s.n() > 1) throw raise("SERE0023", "the json method cannot serialize a sequence of " + s.n() + " items");
+        else serJsonItem(b, o, s.get(0), level, maxCp);
+    }
+
+    private static final Map<String, String> SER_KNOWN = Map.of(FN_NS, "fn", MATH_NS, "math", MAP_NS, "map", ARRAY_NS, "array", XS_NS, "xs");
+
+    // xp3_ser_adaptive_item
+    private static void serAdaptiveItem(Ctx c, StringBuilder b, SerOptions o, Item it)
+    {
+        if (++c.depth > MAX_DEPTH) throw raise("XPDY0130", "the value of fn:serialize is nested deeper than " + MAX_DEPTH + " levels");
+        XPath31Serialize.Params p = o.ser;
+        if (it.t == NODE) b.append(serAdaptiveNode(p, it.n));
+        else if (it.t == ARRAY)
+        {
+            Seq[] members = it.members();
+            b.append('[');
+            for (int i = 0; i < members.length; i++)
+            {
+                if (i > 0) b.append(',');
+                serAdaptiveSeq(c, b, o, members[i]);
+            }
+            b.append(']');
+        }
+        else if (it.t == MAP)
+        {
+            b.append("map{");
+            boolean first = true;
+            for (MapEntry e : mapEntries(it.map()))
+            {
+                if (!first) b.append(',');
+                first = false;
+                serAdaptiveItem(c, b, o, e.key);
+                b.append(':');
+                serAdaptiveSeq(c, b, o, e.value);
+            }
+            b.append('}');
+        }
+        else if (it.t == FUNCTION)
+        {
+            Fn fn = it.fn();
+            if (fn.local == null) b.append("(anonymous-function)");
+            else
+            {
+                String prefix = fn.uri != null ? SER_KNOWN.get(fn.uri) : null;
+                if (prefix != null) b.append(prefix).append(':');
+                else b.append("Q{").append(fn.uri != null ? fn.uri : "").append('}');
+                b.append(fn.local);
+            }
+            b.append('#').append(fn.arity);
+        }
+        else b.append(serMapped(p, serAdaptiveAtomic(it)));
+        c.depth--;
+    }
+
+    private static String serAdaptiveNode(XPath31Serialize.Params p, XmlNode n)
+    {
+        if (XmlDomApi.nodeKind(n) == XmlDomApi.ATTRIBUTE)
+        {
+            String v = stringValue(n).replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;");
+            return serMapped(p, nodeQname(n) + "=\"" + v + "\"");
+        }
+        if (XmlDomApi.nodeKind(n) == XmlDomApi.NAMESPACE)
+        {
+            String prefix = XmlDomApi.nodeName(n);
+            return (prefix != null && !prefix.isEmpty() ? "xmlns:" + prefix : "xmlns") + "=\"" + stringValue(n) + "\"";
+        }
+        XPath31Serialize.Params np = p.copy();
+        np.method = XPath31Serialize.XML;
+        np.byteOrderMark = false;
+        return XPath31Serialize.serialize(np, List.of(n));
+    }
+
+    private static String serAdaptiveAtomic(Item it)
+    {
+        if (it.t == BOOLEAN) return it.b ? "true()" : "false()";
+        if (isStringlike(it.t)) return "\"" + it.s.replace("\"", "\"\"") + "\"";
+        if (isDecimal(it.t)) return toString(it);
+        if (it.t == DOUBLE)
+        {
+            DecimalFormat df = new DecimalFormat();
+            df.infinity = "INF";
+            return XPath31Format.formatNumber(null, it.d, false, "0.0##########################e0", df);
+        }
+        if (it.t == QNAME || it.t == NOTATION) return "Q{" + (it.q.uri != null ? it.q.uri : "") + "}" + it.q.local;
+        return typeName(primitive(it.t)) + "(\"" + toString(it) + "\")";
+    }
+
+    // xp3_ser_adaptive_seq
+    private static void serAdaptiveSeq(Ctx c, StringBuilder b, SerOptions o, Seq s)
+    {
+        if (s.n() == 1)
+        {
+            serAdaptiveItem(c, b, o, s.get(0));
+            return;
+        }
+        b.append('(');
+        for (int i = 0; i < s.n(); i++)
+        {
+            if (i > 0) b.append(',');
+            serAdaptiveItem(c, b, o, s.get(i));
+        }
+        b.append(')');
+    }
+
+    /** fn:serialize of the sequence s. */
+    // xp3_serialize_seq
+    private static String serializeSeq(Ctx c, Seq s, SerOptions o)
+    {
+        if (o.method == SER_JSON || o.method == SER_ADAPTIVE)
+        {
+            XPath31Serialize.Params check = o.ser.copy();
+            check.method = XPath31Serialize.TEXT;
+            XPath31Serialize.check(check);
+            StringBuilder b = new StringBuilder();
+            if (o.method == SER_JSON)
+            {
+                int maxCp = XPath31Serialize.encodingMax(o.ser.encoding);
+                if (o.ser.byteOrderMark && maxCp == 0x10FFFF) b.append('\uFEFF');
+                serJsonValue(b, o, s, 0, maxCp);
+            }
+            else
+            {
+                for (int i = 0; i < s.n(); i++)
+                {
+                    if (i > 0) b.append(o.itemSeparator != null ? o.itemSeparator : "\n");
+                    serAdaptiveItem(c, b, o, s.get(i));
+                }
+            }
+            // xp3_normalized
+            int form = NORMALIZATION_FORMS.indexOf(o.ser.normalizationForm);
+            return form >= 0 ? XPath31Normalize.normalize(b.toString(), form) : b.toString();
+        }
+        // Sequence normalization: arrays flattened, atomic values as strings, joined with a
+        // space or separated by the item separator.
+        Seq flat = new Seq();
+        flatten(s, flat);
+        o.ser.method = o.method;
+        List<Object> items = new ArrayList<>();
+        boolean prevString = false;
+        for (Item it : flat.it)
+        {
+            if (isFunctionItem(it.t)) throw raise("SENR0001", functionItemKind(it.t) + " cannot be serialized with the " + SER_METHODS.get(o.method) + " method");
+            boolean isString = it.t != NODE;
+            if (!isString && isAttrOrNs(it.n)) throw raise("SENR0001", "an attribute or namespace node cannot be serialized");
+            if (!items.isEmpty())
+            {
+                if (o.itemSeparator != null) items.add(o.itemSeparator);
+                else if (isString && prevString) items.add(" ");
+            }
+            items.add(isString ? toString(it) : it.n);
+            prevString = isString;
+        }
+        return XPath31Serialize.serialize(o.ser, items);
+    }
+
     // xp3_eval_json_function
     private static Seq evalJsonFunction(Ctx c, Ast a, Focus f)
     {
@@ -8010,7 +8716,10 @@ public final class XPath31
                 return stringResult(b.toString());
             }
             default: // FN_SERIALIZE
-                throw notImplementedFunction(a);
+            {
+                Seq s = eval(c, a.kids.get(0), f);
+                return stringResult(serializeSeq(c, s, serOptions(c, a, f)));
+            }
         }
     }
 
@@ -8593,7 +9302,7 @@ public final class XPath31
     {
         if (a.op >= FN_DOC) return evalDocFunction(c, a, f);
         if (a.op >= FN_PARSE_JSON) return evalJsonFunction(c, a, f);
-        if (a.op >= FN_FORMAT_INTEGER) throw notImplementedFunction(a);
+        if (a.op >= FN_FORMAT_INTEGER) return evalFormatFunction(c, a, f);
         if (a.op >= FN_MATCHES) return evalRegexFunction(c, a, f);
         if (a.op >= FN_FOR_EACH) return evalHofFunction(c, a, f);
         if (a.op >= FN_DATETIME) return evalDateFunction(c, a, f);
@@ -8648,7 +9357,7 @@ public final class XPath31
                 if (f.size == 0) throw raise("XPDY0002", "last() is not known here");
                 return seq1(integerItem(f.size));
             default:
-                throw notImplementedFunction(a);
+                return new Seq();
         }
     }
 
