@@ -333,12 +333,17 @@ public class JsonParser extends XMQParseIntoDOM
      * @param s The string.
      * @return True if s is a json number.
      */
-    static boolean is_number(String s)
+    public static boolean is_number(String s)
     {
         return s.length() == is_jnumber(s, 0, s.length());
     }
 
-    static boolean is_keyword(String s)
+    /**
+     * Is the string true, false or null, like json_is_keyword.
+     * @param s The string.
+     * @return True if s is a json keyword.
+     */
+    public static boolean is_keyword(String s)
     {
         return s.equals("true") || s.equals("false") || s.equals("null");
     }

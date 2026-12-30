@@ -8,5 +8,5 @@
 
 run_files tests/test_select.sh tests/select_???_*.test
 
-# XPath 3.1, C only.
+# XPath 3.1, tests/testj.sh runs them with xmqj.
 run_files tests/test_select3.sh tests/select3_???_*.test

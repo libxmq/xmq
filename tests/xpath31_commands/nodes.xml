@@ -1,0 +1,2 @@
+<!DOCTYPE r [<!ENTITY e "ent"><!ELEMENT r ANY>]>
+<r xmlns:p="u:p" xmlns="d" p:at="1" id="i"><!--c--><a k="1">x&e;y<b>in</b></a><p:q z="å">t</p:q><?pi d?><a k="2"><![CDATA[<c>]]></a><m-n>dash</m-n><å>u</å>tail</r>

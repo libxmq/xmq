@@ -7,7 +7,8 @@
 # ("to-xml --c14n --with-comments", the c14n suite also --exclusive and --c14n11), of "to-html"
 # and "to-xml" on every html file, of "transform" (to-xml and to-html) on the libxslt test suite
 # (tests/libxslt) and of "validate" on the libxml2 schema test suite
-# (tests/libxml2/test/schemas) and the tests/xsd_*.test cases.
+# (tests/libxml2/test/schemas) and the tests/xsd_*.test cases, and of the XPath 3.1 commands: "select3"
+# (to-json) with every expression of tests/select3_*.test and the cases of tests/xpath31_commands.
 #
 # Usage: tests/test_cj.sh XMQ_BINARY XMQJ_BINARY OUTPUT_DIR
 # JOBS=n sets the number of parallel jobs, otherwise it is the number of make -jN, otherwise all cores.
@@ -219,7 +220,41 @@ onev()
 }
 export -f onev
 NV=$(( $(wc -l < "$VALIDATE_CASES") ))
-N=$(( $(wc -l < "$CASES") + NX + NV ))
+
+# The XPath 3.1 commands: a line of xpath31_cases.txt is an input file and the commands as shell words.
+# The expressions with fn:transform are left out, xmqj has no XSLT 3.0.
+XPATH_CASES="$OUT/xpath31_cases.txt"
+: > "$XPATH_CASES"
+mkdir -p "$OUT/xpath31"
+for t in "$ROOT"/tests/select3_*.test
+do
+    n=$(basename "$t" .test)
+    sed -n '/^INPUT$/,/^END$/p' "$t" | tail -n +2 | sed '$d' > "$OUT/xpath31/$n.xml"
+    sed -n '/^END$/,$p' "$t" | tail -n +2 | grep -v '^=>\|^#\|^$\|transform(' |
+        while IFS= read -r e; do printf '%s :select3 -- %q :to-json\n' "$n.xml" "$e"; done >> "$XPATH_CASES"
+done
+cp "$ROOT"/tests/xpath31_commands/* "$OUT/xpath31"
+grep -v '^#\|^$' "$OUT/xpath31/commands.txt" >> "$XPATH_CASES"
+NP=$(( $(wc -l < "$XPATH_CASES") ))
+# The number of a line of xpath31_cases.txt.
+onep()
+{
+    line=$(sed -n "$1p" "$OUT/xpath31_cases.txt")
+    r="$OUT/p_$1"
+    (cd "$OUT/xpath31"; export TZ=UTC; eval "with_timeout 60 \"\$X\" $line" > "$r.c" 2>&1 < /dev/null; echo "rc=$?" >> "$r.c")
+    (cd "$OUT/xpath31"; export TZ=UTC; eval "with_timeout 120 \"\$J\" $line" > "$r.j" 2>&1 < /dev/null; echo "rc=$?" >> "$r.j")
+    if cmp -s "$r.c" "$r.j"
+    then
+        rm "$r.c" "$r.j"
+    else
+        echo "DIFF: $line (diff $r.c $r.j)" >> "$OUT/differ.txt"
+        echo DIFF
+        return
+    fi
+    echo SAME
+}
+export -f onep
+N=$(( $(wc -l < "$CASES") + NX + NV + NP ))
 
 # Read a SAME or DIFF for each finished case and show how many of the N cases are done.
 progress()
@@ -247,6 +282,7 @@ progress()
     xargs -P "$JOBS" -L 1 bash -c 'one "$@"' _ < "$CASES"
     xargs -P "$JOBS" -L 1 bash -c 'onex "$@"' _ < "$XSLT_CASES"
     xargs -P "$JOBS" -L 1 bash -c 'onev "$@"' _ < "$VALIDATE_CASES"
+    seq 1 "$NP" | xargs -P "$JOBS" -L 1 bash -c 'onep "$@"' _
 } | progress
 
 # The files written by xsl:document.
@@ -259,8 +295,8 @@ D=$(( $(wc -l < "$OUT/differ.txt") ))
 sort "$OUT/differ.txt" | sed "s#$ROOT/##"
 if [ "$D" = "0" ]
 then
-    printOK "C and Java command lines give the same to-xml/to-html for $N cases ($NH html files, $NX transforms, $NV validates)"
+    printOK "C and Java command lines give the same to-xml/to-html for $N cases ($NH html files, $NX transforms, $NV validates, $NP XPath 3.1)"
 else
-    printERROR "C and Java command lines differ in $D of $N cases ($NH html files, $NX transforms, $NV validates)"
+    printERROR "C and Java command lines differ in $D of $N cases ($NH html files, $NX transforms, $NV validates, $NP XPath 3.1)"
     exit 1
 fi

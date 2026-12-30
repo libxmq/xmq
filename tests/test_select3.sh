@@ -16,7 +16,7 @@
 # The result is xmq file :select3 -- EXPR :to-xmq --compact (one line). An expected result that
 # starts with ERROR is the message on stderr, and xmq must exit with 1. Empty lines and
 # lines starting with # between the cases are skipped. The implicit timezone is UTC (TZ).
-# Only run by the C test suite, xmqj does not have select3.
+# Also run with xmqj (make testj).
 #
 # Usage: tests/test_select3.sh XMQ_BINARY OUTPUT_DIR TEST_FILE
 

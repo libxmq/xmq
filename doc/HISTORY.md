@@ -872,3 +872,8 @@ of the 18648 QT3 cases give the same as `xmq`. In xmq `parse-json` no longer acc
 
 `format-integer`, `format-number`, `format-date` and `serialize` with all its methods in Java. All 18648 QT3 cases give the same
 as `xmq`. In xmq `day[Dwo]` no longer gives `dayoneth`, and a component that is not an ASCII letter is an error.
+
+## 2026-12-30 The XPath 3.1 commands in xmqj
+
+`:select3`, `:delete3`, `:replace3` and `:for-each3` work in `xmqj` as in `xmq`, `make testcj` compares them. In xmq `:for-each` no
+longer crashes on a `${name}` when the element has a text, nor `:delete3` on nodes that the expression made.

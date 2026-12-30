@@ -3,8 +3,8 @@
 #
 # The select3 command (XPath 3.1). The expression is parsed with the generated parser of
 # library/lang/xpath31.ixml, a syntax error is XPST0003 with the line of the expression and
-# a ^ below the error. The evaluation is tested by tests/select3_*.test. Only run by the C test suite,
-# xmqj does not have select3. Skipped by tests/test.sh when xpath31 is excluded.
+# a ^ below the error. The evaluation is tested by tests/select3_*.test. Also run
+# with xmqj. Skipped by tests/test.sh when xpath31 is excluded, and fn:transform without xslt30.
 
 . "$(dirname "$0")/common.sh"
 
@@ -57,10 +57,18 @@ check "not implemented yet" 1 'xmq: select3 does not implement the function fn:l
 
 # fn:transform runs a stylesheet of a file, relative to the current directory.
 printf '<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:param name="p"/><xsl:template match="/"><n p="{$p}"><xsl:value-of select="count(//*)"/></n></xsl:template></xsl:stylesheet>' > $OUTPUT/count.xslt
+case " $($PROG --features) " in
+*" xslt30 "*)
 check "transform" 0 '<n p="7">2</n>' \
       $OUTPUT/doc.xml :select3 "transform(map{'stylesheet-location':'$OUTPUT/count.xslt','source-node':/,'stylesheet-params':map{QName('','p'):7}})?output" :to-xml
 check "transform without a stylesheet" 1 'XPath error : FOXT0002 fn:transform needs one of stylesheet-location, stylesheet-node, stylesheet-text and package-name' \
       $OUTPUT/doc.xml :select3 'transform(map{})' :to-xml
+;;
+*)
+check "transform without xslt30" 1 'XPath error : FOXT0004 fn:transform is not available here' \
+      $OUTPUT/doc.xml :select3 'transform(map{})' :to-xml
+;;
+esac
 
 check "a map in the result" 0 '{"a":[1,"x"],"b c":"1"}' \
       $OUTPUT/doc.xml :select3 "map { 'a': [1, 'x'], 'b c': '1' }" :to-json
@@ -114,6 +122,28 @@ check "param with an undeclared prefix" 1 'xmq: the prefix of the parameter q:v 
 
 check "param that is not an expression" 1 'XPath error : XPST0003 the value of the variable $v: no alternative of ExprSingle matches, found '"'"')'"'"'' \
       $OUTPUT/doc.xml :select3 '$v' v:=')' :to-text
+
+echo 'b { c = 1 }' > $OUTPUT/param.xmq
+echo '<bad' > $OUTPUT/bad.xml
+echo 'a = (' > $OUTPUT/bad.xmq
+check "a file as a parameter" 0 '<c>1</c>
+true' \
+      $OUTPUT/doc.xml :select3 '$x//c, doc("xmq-param:x") is $x' x@=$OUTPUT/param.xmq :to-xml
+
+check "a file that is not xml as a parameter" 1 "$OUTPUT/bad.xml:2: parser error : Couldn't find end of Start Tag bad line 1
+
+^
+xmq: cannot read the file \"$OUTPUT/bad.xml\" of the parameter x" \
+      $OUTPUT/doc.xml :select3 '$x' x@=$OUTPUT/bad.xml :to-xml
+
+check "a file that is not xmq as a parameter" 1 "xmq: cannot read the file \"$OUTPUT/bad.xmq\" of the parameter x: $OUTPUT/bad.xmq:2:1: error: compound is not closed" \
+      $OUTPUT/doc.xml :select3 '$x' x@=$OUTPUT/bad.xmq :to-xml
+
+# The content of -i has no uri, a file has one.
+check "the uri of the content of -i" 0 '0 true' \
+      -i '<r/>' :select3 'count(document-uri(/)), base-uri() = static-base-uri() or empty(base-uri())' :to-text
+check "the uri of a file" 0 'true' \
+      $OUTPUT/doc.xml :select3 'ends-with(document-uri(/), "/test_cmd_010/doc.xml")' :to-text
 
 check "syntax error" 1 'XPath error : XPST0003 expected EOF in input, found '"'"']'"'"'
 //x ]

@@ -30,6 +30,8 @@ import org.libxmq.XMQNodeType;
 import org.libxmq.imp.xml.XmlSave;
 import org.libxmq.imp.xml.XmlText;
 import org.libxmq.imp.xml.XmlTrim;
+import org.libxmq.imp.xml.xpath31.XPath31Error;
+import org.libxmq.imp.xml.xpath31.XPath31Query;
 import static org.libxmq.imp.xml.XmlDomApi.*;
 
 /**
@@ -81,6 +83,9 @@ final class Cli
         // transform: the compiled stylesheet and the parameters NAME=VALUE NAME:=VALUE NAME@=FILE (xpath expressions).
         org.libxmq.imp.xml.libxslt1.Stylesheet xslt;
         final java.util.LinkedHashMap<String, String> xslt_params = new java.util.LinkedHashMap<>();
+        // The documents of the parameters NAME@=FILE of the XPath 3.1 commands, by their uri xmq-param:NAME.
+        final java.util.LinkedHashMap<String, XmlDocument> param_docs = new java.util.LinkedHashMap<>();
+        String shell; // for-each3 --shell=COMMAND
         // Where xsl:result-document writes its files, which only XSLT 3.0 has.
         String output_dir;
         // A stylesheet that refers to named documents is compiled when the transform runs: the
@@ -115,6 +120,8 @@ final class Cli
     boolean check_cli;       // --check-cli, stop after the command line is checked and prepared.
     /** --default-element-namespace=URI, null when not given (D95, D96). */
     String default_element_namespace;
+    /** --default-collation=URI of the XPath 3.1 commands, null when not given. */
+    String default_collation;
     /** An ixml input was rejected, the failure document was output and xmq exits with 1. */
     boolean ixml_failed;
     /** --we-should-stop-using-yaml: no reminder comment before the to-yaml output. */
@@ -145,7 +152,6 @@ final class Cli
         "for-each", "statistics",
         "substitute-entity", "substitute-char-entities", "pa", "br", "heu",
         "load", "xsl", "replace", "check-library", "refresh-library", "list-library", "describe-library",
-        "select3", "delete3", "replace3", "for-each3",
     };
 
     /**
@@ -387,9 +393,9 @@ final class Cli
         case "ixml-engine", "list-library", "xml-of-ixml" ->
             throw fail("xmq: the global option " + optionString(name, value) + " is not implemented in xmqj yet");
         // Logging and things that do not change the result.
-        // default-collation is for the XPath 3.1 commands, which xmqj does not have.
-        case "debug", "verbose", "trace", "log-xmq", "progress", "yes", "force-download", "default-collation" -> { }
+        case "debug", "verbose", "trace", "log-xmq", "progress", "yes", "force-download" -> { }
         case "ixml-all-parses" -> ixml_all_parses = true;
+        case "default-collation" -> default_collation = value;
         case "default-element-namespace" -> default_element_namespace = value == null ? "" : value;
         case "ixml-fail-silent" -> ixml_fail_silent = true;
         case "select" -> select_xpath = value;
@@ -402,7 +408,7 @@ final class Cli
         case "check-cli" -> check_cli = true;
         case "version" -> { System.out.println("xmqj"); throw new Exit(0); }
         // Like the C version built without any XMQ_NO_... define.
-        case "features" -> { System.out.println("xmq-printing json yaml xslt xsd ixml html"); throw new Exit(0); }
+        case "features" -> { System.out.println("xmq-printing json yaml xslt xsd ixml html xpath31"); throw new Exit(0); }
         default -> throw fail("xmq: unrecognized global option: '" + optionString(name, value)
                               + "'\nTry 'xmq --help' for more information");
         }
@@ -567,6 +573,7 @@ final class Cli
                 return;
             }
         }
+        if (isXPath3(c.name) && value != null && xpath3Option(c, name, value)) return;
         if (c.name.equals("transform") && (name.equals("stringparam") || name.equals("param")) && value != null)
         {
             String arg = "--" + name + "=" + value;
@@ -970,6 +977,10 @@ final class Cli
             case "delete" -> delete(doc, c.args.get(0));
             case "delete-entity" -> deleteEntity(doc, c.args.get(0));
             case "select" -> doc = select(doc, c.args.get(0));
+            case "select3" -> doc = select3(doc, c, source);
+            case "delete3" -> delete3(doc, c, source);
+            case "replace3" -> replace3(doc, c, source);
+            case "for-each3" -> forEach3(doc, c, source);
             case "add-root" -> doc = addRoot(doc, c.args.get(0));
             case "add" -> add(doc, c.args.get(0));
             case "replace-entity" -> replaceEntity(doc, c);
@@ -1637,24 +1648,24 @@ final class Cli
         }
     }
 
+    /** The default element namespace of the xpath commands (cli_default_element_namespace), null or "" for none. */
+    String defaultElementNamespace(XmlDocument doc)
+    {
+        XmlElement root = doc.rootElement();
+        if (default_element_namespace != null || root == null) return default_element_namespace;
+        for (XmlNs ns : root.nsDefs())
+        {
+            if (ns.prefix() == null || ns.prefix().isEmpty()) return ns.uri();
+        }
+        return null;
+    }
+
     /** Compile the xpath of a command with the default element namespace of the command line:
         --default-element-namespace=URI when given ("" for none), else the default namespace of
         the root element, like cli_xpath in xmq-cli.c. */
     XPath compileXPath(XmlDocument doc, String xpath) throws XPathException
     {
-        String den = default_element_namespace;
-        XmlElement root = doc.rootElement();
-        if (den == null && root != null)
-        {
-            for (XmlNs ns : root.nsDefs())
-            {
-                if (ns.prefix() == null || ns.prefix().isEmpty())
-                {
-                    den = ns.uri();
-                    break;
-                }
-            }
-        }
+        String den = defaultElementNamespace(doc);
         if (den == null || den.isEmpty()) return XPath.compile(xpath);
         XPathSettings settings = new XPathSettings();
         settings.default_element_namespace = den;
@@ -1778,6 +1789,335 @@ final class Cli
             nodeReconcileNs(nodes.get(i));
         }
         return out;
+    }
+
+    // ------------------------------------------------------------ XPath 3.1
+
+    /** The commands that evaluate XPath 3.1. */
+    static boolean isXPath3(String name)
+    {
+        return name.equals("select3") || name.equals("delete3") || name.equals("replace3") || name.equals("for-each3");
+    }
+
+    /** The parameters NAME=VALUE, NAME:=VALUE and NAME@=FILE and the options of an XPath 3.1 command
+        (parse_param_option and parse_doc_param in xmq-cli.c). */
+    static boolean xpath3Option(Command c, String name, String value) throws Exit
+    {
+        int eq = value.indexOf('=');
+        String key = eq < 0 ? null : value.substring(0, eq);
+        switch (name)
+        {
+        case "param" -> c.xslt_params.put(key, value.substring(eq + 1));
+        // A string literal, a ' in it is doubled.
+        case "stringparam" -> c.xslt_params.put(key, "'" + value.substring(eq + 1).replace("'", "''") + "'");
+        case "docparam" -> {
+            // The file is read here, as xmq reads any input, and doc('xmq-param:NAME') returns it.
+            String file = value.substring(eq + 1);
+            String error;
+            XmlDocument d = null;
+            try
+            {
+                byte[] b = Files.readAllBytes(Path.of(file));
+                d = Main.load(new String(b, StandardCharsets.UTF_8), b, file, true, false, null, null);
+                error = "";
+            }
+            catch (IOException e)
+            {
+                error = "xmq: " + file + ": No such file or directory\n";
+            }
+            catch (ParseException e)
+            {
+                error = tokenizeError(e).stripTrailing() + "\n";
+            }
+            if (d == null) throw fail("xmq: cannot read the file \"" + file + "\" of the parameter " + key + (error.isEmpty() ? "" : ": " + error));
+            d.setUrl(null);
+            c.param_docs.put("xmq-param:" + key, d);
+            c.xslt_params.put(key, "doc('xmq-param:" + key + "')");
+        }
+        case "shell" -> c.shell = value;
+        default -> { return false; }
+        }
+        return true;
+    }
+
+    /** The path as a URI path: backslashes become slashes and the characters that a URI does not
+        allow are escaped (select3_uri_path). */
+    static String uriPath(String path)
+    {
+        StringBuilder b = new StringBuilder();
+        for (byte x : path.getBytes(StandardCharsets.UTF_8))
+        {
+            char ch = x == '\\' ? '/' : (char)(x & 0xFF);
+            boolean plain = isAsciiAlnum(ch) || "-._~/:!$&'()*+,;=@".indexOf(ch) >= 0;
+            if (plain) b.append(ch);
+            else b.append(String.format("%%%02X", (int)ch));
+        }
+        return b.toString();
+    }
+
+    private static boolean isAsciiAlnum(char ch)
+    {
+        return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+    }
+
+    /** Evaluate the XPath 3.1 expression of the command with the document as context item, the
+        prefixes of the root element, the parameters, the default collation and the current directory
+        as static base URI. With maps_as_elements a map or an array becomes elements (D90).
+        (cli_xpath3) */
+    List<XPath31Query.Item> xpath3(XmlDocument doc, Command c, String source, boolean maps_as_elements) throws Exit
+    {
+        XPath31Query q = new XPath31Query();
+        q.mapsAsElements = maps_as_elements;
+        java.util.Map<String, String> prefixes = new java.util.HashMap<>();
+        if (doc.rootElement() != null)
+        {
+            for (XmlNs ns : doc.rootElement().nsDefs())
+            {
+                if (ns.prefix() == null || ns.prefix().isEmpty() || prefixes.size() >= 64) continue;
+                q.addNamespace(ns.prefix(), ns.uri());
+                prefixes.put(ns.prefix(), ns.uri());
+            }
+        }
+        if (c.xslt_params.size() > 64) throw fail("xmq: " + c.name + " takes at most 64 parameters");
+        for (var e : c.xslt_params.entrySet())
+        {
+            String name = e.getKey();
+            int colon = name.indexOf(':');
+            String uri = colon < 0 ? null : prefixes.get(name.substring(0, colon));
+            if (colon >= 0 && uri == null)
+            {
+                throw fail("xmq: the prefix of the parameter " + name + " is not declared on the root element");
+            }
+            q.addVariable(uri, name.substring(colon + 1), e.getValue());
+        }
+        for (var e : c.param_docs.entrySet()) q.addDocument(e.getKey(), e.getValue());
+        String cwd = System.getProperty("user.dir");
+        String base = "file://" + (cwd.startsWith("/") ? "" : "/") + uriPath(cwd);
+        q.setStaticContext(base.endsWith("/") ? base : base + "/", default_collation, defaultElementNamespace(doc));
+        // The input document has the URI of its file during the evaluation.
+        doc.setUrl(source.equals("-i argument") || source.equals("stdin") ? null : uriPath(source));
+        String xpath = c.args.get(0);
+        try
+        {
+            return q.evaluate(xpath, doc);
+        }
+        catch (XPath31Error e)
+        {
+            if (e.notImplemented) throw fail("xmq: " + c.name + " does not implement " + e.text + " yet");
+            if (e.line == 0) throw fail("XPath error : " + e.code + " " + e.text);
+            // Like the error of select, the line of the expression with a ^ below the error.
+            String line = xpath.split("\n", -1)[e.line - 1];
+            throw fail("XPath error : " + e.code + " " + e.text + "\n" + line + "\n" + " ".repeat(e.col - 1) + "^");
+        }
+        finally
+        {
+            doc.setUrl(null);
+        }
+    }
+
+    /** Copy n, or the children of a document node, the last child first (cli_copy_backwards). */
+    static void copyBackwards(XmlDocument out, List<XmlNode> copies, XmlNode n)
+    {
+        if (nodeKind(n) != DOCUMENT)
+        {
+            copies.add(nodeCopy(out, n, true));
+            return;
+        }
+        for (XmlNode c = nodeLastChild(n); c != null; c = nodePrev(c)) copies.add(nodeCopy(out, c, true));
+    }
+
+    /** select3 xpath: a new document with the result, like cmd_select3 in xmq-cli.c. */
+    XmlDocument select3(XmlDocument doc, Command c, String source) throws Exit
+    {
+        List<XPath31Query.Item> items = xpath3(doc, c, source, true);
+        // A function has no place in a document (maps and arrays are elements).
+        for (XPath31Query.Item it : items)
+        {
+            if (it.node == null && it.type.equals("function(*)")) throw fail("xmq: select3 cannot put a function in the result");
+        }
+        // The items are handled from the last to the first, so that a selected node is taken out of
+        // the copy of a selected ancestor. The same node can be selected twice.
+        XmlDocument out = new XmlDocument();
+        List<XmlNode> copies = new ArrayList<>();
+        for (int i = items.size() - 1; i >= 0; i--)
+        {
+            XmlNode n = items.get(i).node;
+            if (n == null)
+            {
+                // A run of adjacent atomic values becomes one text with the values separated by a
+                // space, as in the sequence normalization of serialization 3.1.
+                int first = i;
+                while (first > 0 && items.get(first - 1).node == null) first--;
+                StringBuilder b = new StringBuilder();
+                for (int j = first; j <= i; j++) b.append(j > first ? " " : "").append(items.get(j).string);
+                copies.add(nodeNewText(out, b.toString()));
+                i = first;
+            }
+            else if (nodeKind(n) == ATTRIBUTE)
+            {
+                XmlNode e = nodeNewElement(out, nodeName(n), null);
+                for (XmlNode k = nodeFirstChild(n); k != null; k = nodeNext(k)) nodeAppendChild(e, nodeCopy(out, k, true));
+                copies.add(e);
+            }
+            else if (nodeKind(n) != NAMESPACE)
+            {
+                copyBackwards(out, copies, n);
+                if (nodeKind(n) != DOCUMENT && nodeParent(n) != null) nodeUnlink(n);
+            }
+        }
+        for (int i = copies.size() - 1; i >= 0; i--) out.appendRaw(copies.get(i));
+        return out;
+    }
+
+    /** Every item of the result must be a node, else the error names the first other item
+        (cli_xpath3_only_nodes). */
+    static void onlyNodes(Command c, List<XPath31Query.Item> items) throws Exit
+    {
+        for (XPath31Query.Item it : items)
+        {
+            if (it.node == null) throw fail("xmq: " + c.name + " needs nodes, the result has the " + it.type + " " + it.string);
+        }
+    }
+
+    /** The nodes of the result in document order without duplicates, without the document node and
+        the namespace nodes, which cannot be changed (cli_xpath3_changeable_nodes). */
+    static List<XmlNode> changeableNodes(List<XPath31Query.Item> items)
+    {
+        java.util.Set<XmlNode> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        List<XmlNode> nodes = new ArrayList<>();
+        for (XPath31Query.Item it : items)
+        {
+            int k = nodeKind(it.node);
+            if (k != DOCUMENT && k != NAMESPACE && seen.add(it.node)) nodes.add(it.node);
+        }
+        nodes.sort(org.libxmq.imp.xml.XmlDomApi::nodeCompareOrder);
+        return nodes;
+    }
+
+    /** delete3 xpath: remove the nodes in reverse document order, the deeper nodes first. */
+    void delete3(XmlDocument doc, Command c, String source) throws Exit
+    {
+        List<XPath31Query.Item> items = xpath3(doc, c, source, false);
+        onlyNodes(c, items);
+        List<XmlNode> nodes = changeableNodes(items);
+        for (int i = nodes.size() - 1; i >= 0; i--) unlink(nodes.get(i));
+    }
+
+    /** replace3 xpath text: in reverse document order, so that a node inside another matched node is
+        replaced before the content of the outer node replaces it. */
+    void replace3(XmlDocument doc, Command c, String source) throws Exit
+    {
+        List<XPath31Query.Item> items = xpath3(doc, c, source, false);
+        onlyNodes(c, items);
+        List<XmlNode> nodes = changeableNodes(items);
+        for (int i = nodes.size() - 1; i >= 0; i--) nodeSetContent(nodes.get(i), c.args.get(1));
+    }
+
+    /** for-each3 xpath --shell=COMMAND: in the order of the result, an attribute runs the command for
+        its element and the exit code of the command is not checked. */
+    void forEach3(XmlDocument doc, Command c, String source) throws Exit
+    {
+        if (c.shell == null) throw fail("xmq: for-each3 expects --shell=<command>");
+        List<XPath31Query.Item> items = xpath3(doc, c, source, false);
+        onlyNodes(c, items);
+        for (XPath31Query.Item it : items)
+        {
+            XmlNode n = it.node;
+            while (n != null && nodeKind(n) != ELEMENT) n = nodeParent(n);
+            if (n != null) invokeShell(n, c.shell);
+        }
+    }
+
+    /** The text of the node, with TODO for an entity (append_text_node). */
+    private static void appendText(StringBuilder b, XmlNode n)
+    {
+        int k = nodeKind(n);
+        if (k == TEXT || k == CDATA) b.append(nodeContent(n));
+        else if (k == ENTITY_REF) b.append("TODO");
+        else if (k == ELEMENT) for (XmlNode c = nodeFirstChild(n); c != null; c = nodeNext(c)) appendText(b, c);
+    }
+
+    /** The content of ${name} for the element: its name for .., its text for ., otherwise the text of
+        its children with the name (grab_content). */
+    private static String grabContent(XmlNode n, String name)
+    {
+        if (name.equals("..")) return nodeName(n);
+        StringBuilder b = new StringBuilder();
+        if (name.equals(".")) appendText(b, n);
+        else
+        {
+            for (XmlNode i = nodeFirstChild(n); i != null; i = nodeNext(i))
+            {
+                if (!name.equals(nodeName(i))) continue;
+                for (XmlNode j = nodeFirstChild(i); j != null; j = nodeNext(j)) if (nodeKind(j) == TEXT) b.append(nodeContent(j));
+            }
+        }
+        return b.toString();
+    }
+
+    /** Run the command with /bin/sh. Every ${name} in it is an environment variable with the content
+        of the name, whose bytes that are not allowed in a variable become _ (invoke_shell). */
+    static void invokeShell(XmlNode n, String command) throws Exit
+    {
+        if (System.getProperty("os.name").startsWith("Windows"))
+        {
+            throw fail("Not implemented invoke_shell on windows.");
+        }
+        java.util.Map<String, String> vars = new java.util.LinkedHashMap<>();
+        StringBuilder cmd = new StringBuilder();
+        int from = 0;
+        for (int i = command.indexOf("${"); i >= 0; i = command.indexOf("${", from))
+        {
+            int stop = command.indexOf('}', i);
+            if (stop < 0) break;
+            String name = command.substring(i + 2, stop);
+            StringBuilder safe = new StringBuilder();
+            for (byte x : name.getBytes(StandardCharsets.UTF_8))
+            {
+                char ch = (char)(x & 0xFF);
+                safe.append(isAsciiAlnum(ch) ? ch : '_');
+            }
+            vars.put(safe.toString(), grabContent(n, name));
+            cmd.append(command, from, i).append("${").append(safe).append('}');
+            from = stop + 1;
+        }
+        cmd.append(command.substring(from));
+        // The command has no stdin, as in C where it is closed.
+        ProcessBuilder pb = new ProcessBuilder("/bin/sh", "-c", "exec /bin/sh -c \"$1\" 0<&-", "sh", cmd.toString());
+        if (Daemon.active()) Daemon.prepare(pb);
+        else pb.inheritIO().redirectInput(ProcessBuilder.Redirect.PIPE);
+        pb.environment().putAll(vars);
+        try
+        {
+            Process p = pb.start();
+            p.getOutputStream().close();
+            if (Daemon.active())
+            {
+                // The output of the daemon is not that of the caller.
+                Thread err = new Thread(() -> copyOutput(p.getErrorStream(), System.err));
+                err.start();
+                copyOutput(p.getInputStream(), System.out);
+                err.join();
+            }
+            p.waitFor();
+        }
+        catch (IOException | InterruptedException e)
+        {
+            System.err.println("Execve failed:: " + e.getMessage());
+        }
+    }
+
+    private static void copyOutput(java.io.InputStream from, java.io.PrintStream to)
+    {
+        try
+        {
+            from.transferTo(to);
+            to.flush();
+        }
+        catch (IOException e)
+        {
+            // The process or the caller is gone.
+        }
     }
 
     // add-root name: a new document whose root element holds the old top nodes.

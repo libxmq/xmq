@@ -323,12 +323,13 @@ XMQ_BG=light XMQ_THEME=light+BG=#ffffff,dark+BG=#000000 ./xmq foo.xmq :br
 
 ## Known discrepancies between xmq and xmqj
 
-`xmqj` is the Java version of `xmq` and is meant to give the same output. A known discrepancy is:
+`xmqj` is the Java version of `xmq` and is meant to give the same output. The known discrepancies are:
 
 - The last digit of the XPath 3.1 functions in `math:*` (`math:sin`, `math:exp`, `math:atan2`...). `xmq` uses the C library
   and `xmqj` the JDK, which round some results differently: `math:atan2(6.0, 9.8)` is 0.5493744847715509 in `xmq` and
   0.5493744847715508 in `xmqj`. `xmq` can also differ between platforms. `math:sqrt` and all arithmetic with `+`, `-`, `*`
-  and `div` are the same. (The XPath 3.1 commands are not in `xmqj` yet.)
+  and `div` are the same.
+- `fn:transform` in the XPath 3.1 commands is the error FOXT0004 in `xmqj`, which has no XSLT 3.0.
 
 ## Using xmq.h and xmq.c in your program
 

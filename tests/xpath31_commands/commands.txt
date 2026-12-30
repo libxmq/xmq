@@ -1,0 +1,809 @@
+# The command lines of the XPath 3.1 commands that tests/test_cj.sh runs with xmq and xmqj in a copy
+# of this directory. The output, the errors and the exit code must be the same.
+nodes.xml :select3 -- '//*:a' :to-xmq
+nodes.xml :select3 -- '//*:a' :to-xml
+nodes.xml :select3 -- '//*:a' :to-json
+data.json :select3 -- '//*:a' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//*:a' :to-xml
+nodes.xml :delete3 -- '//*:a' :to-xml
+nodes.xml :replace3 -- '//*:a' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//*:a' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//@*' :to-xmq
+nodes.xml :select3 -- '//@*' :to-xml
+nodes.xml :select3 -- '//@*' :to-json
+data.json :select3 -- '//@*' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//@*' :to-xml
+nodes.xml :delete3 -- '//@*' :to-xml
+nodes.xml :replace3 -- '//@*' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//@*' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- / :to-xmq
+nodes.xml :select3 -- / :to-xml
+nodes.xml :select3 -- / :to-json
+data.json :select3 -- / :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- / :to-xml
+nodes.xml :delete3 -- / :to-xml
+nodes.xml :replace3 -- / 'N&<w>' :to-xml
+nodes.xml :for-each3 -- / '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '/*' :to-xmq
+nodes.xml :select3 -- '/*' :to-xml
+nodes.xml :select3 -- '/*' :to-json
+data.json :select3 -- '/*' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '/*' :to-xml
+nodes.xml :delete3 -- '/*' :to-xml
+nodes.xml :replace3 -- '/*' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '/*' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- . :to-xmq
+nodes.xml :select3 -- . :to-xml
+nodes.xml :select3 -- . :to-json
+data.json :select3 -- . :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- . :to-xml
+nodes.xml :delete3 -- . :to-xml
+nodes.xml :replace3 -- . 'N&<w>' :to-xml
+nodes.xml :for-each3 -- . '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//text()' :to-xmq
+nodes.xml :select3 -- '//text()' :to-xml
+nodes.xml :select3 -- '//text()' :to-json
+data.json :select3 -- '//text()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//text()' :to-xml
+nodes.xml :delete3 -- '//text()' :to-xml
+nodes.xml :replace3 -- '//text()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//text()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//comment()|//processing-instruction()' :to-xmq
+nodes.xml :select3 -- '//comment()|//processing-instruction()' :to-xml
+nodes.xml :select3 -- '//comment()|//processing-instruction()' :to-json
+data.json :select3 -- '//comment()|//processing-instruction()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//comment()|//processing-instruction()' :to-xml
+nodes.xml :delete3 -- '//comment()|//processing-instruction()' :to-xml
+nodes.xml :replace3 -- '//comment()|//processing-instruction()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//comment()|//processing-instruction()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '(//*:a,//*:a)' :to-xmq
+nodes.xml :select3 -- '(//*:a,//*:a)' :to-xml
+nodes.xml :select3 -- '(//*:a,//*:a)' :to-json
+data.json :select3 -- '(//*:a,//*:a)' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '(//*:a,//*:a)' :to-xml
+nodes.xml :delete3 -- '(//*:a,//*:a)' :to-xml
+nodes.xml :replace3 -- '(//*:a,//*:a)' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '(//*:a,//*:a)' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//*:b,//*:a' :to-xmq
+nodes.xml :select3 -- '//*:b,//*:a' :to-xml
+nodes.xml :select3 -- '//*:b,//*:a' :to-json
+data.json :select3 -- '//*:b,//*:a' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//*:b,//*:a' :to-xml
+nodes.xml :delete3 -- '//*:b,//*:a' :to-xml
+nodes.xml :replace3 -- '//*:b,//*:a' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//*:b,//*:a' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//*:a//node()' :to-xmq
+nodes.xml :select3 -- '//*:a//node()' :to-xml
+nodes.xml :select3 -- '//*:a//node()' :to-json
+data.json :select3 -- '//*:a//node()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//*:a//node()' :to-xml
+nodes.xml :delete3 -- '//*:a//node()' :to-xml
+nodes.xml :replace3 -- '//*:a//node()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//*:a//node()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'reverse(//node())' :to-xmq
+nodes.xml :select3 -- 'reverse(//node())' :to-xml
+nodes.xml :select3 -- 'reverse(//node())' :to-json
+data.json :select3 -- 'reverse(//node())' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'reverse(//node())' :to-xml
+nodes.xml :delete3 -- 'reverse(//node())' :to-xml
+nodes.xml :replace3 -- 'reverse(//node())' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'reverse(//node())' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '1,//*:b,2,3' :to-xmq
+nodes.xml :select3 -- '1,//*:b,2,3' :to-xml
+nodes.xml :select3 -- '1,//*:b,2,3' :to-json
+data.json :select3 -- '1,//*:b,2,3' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '1,//*:b,2,3' :to-xml
+nodes.xml :delete3 -- '1,//*:b,2,3' :to-xml
+nodes.xml :replace3 -- '1,//*:b,2,3' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '1,//*:b,2,3' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '()' :to-xmq
+nodes.xml :select3 -- '()' :to-xml
+nodes.xml :select3 -- '()' :to-json
+data.json :select3 -- '()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '()' :to-xml
+nodes.xml :delete3 -- '()' :to-xml
+nodes.xml :replace3 -- '()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '""' :to-xmq
+nodes.xml :select3 -- '""' :to-xml
+nodes.xml :select3 -- '""' :to-json
+data.json :select3 -- '""' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '""' :to-xml
+nodes.xml :delete3 -- '""' :to-xml
+nodes.xml :replace3 -- '""' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '""' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '"",""' :to-xmq
+nodes.xml :select3 -- '"",""' :to-xml
+nodes.xml :select3 -- '"",""' :to-json
+data.json :select3 -- '"",""' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '"",""' :to-xml
+nodes.xml :delete3 -- '"",""' :to-xml
+nodes.xml :replace3 -- '"",""' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '"",""' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//p:q/@z,"x"' :to-xmq
+nodes.xml :select3 -- '//p:q/@z,"x"' :to-xml
+nodes.xml :select3 -- '//p:q/@z,"x"' :to-json
+data.json :select3 -- '//p:q/@z,"x"' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//p:q/@z,"x"' :to-xml
+nodes.xml :delete3 -- '//p:q/@z,"x"' :to-xml
+nodes.xml :replace3 -- '//p:q/@z,"x"' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//p:q/@z,"x"' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'map{"a":(1,2),"_":[],"x y"://*:b,"":(),"n":"1","t":true(),"m":map{1:2}}' :to-xmq
+nodes.xml :select3 -- 'map{"a":(1,2),"_":[],"x y"://*:b,"":(),"n":"1","t":true(),"m":map{1:2}}' :to-xml
+nodes.xml :select3 -- 'map{"a":(1,2),"_":[],"x y"://*:b,"":(),"n":"1","t":true(),"m":map{1:2}}' :to-json
+data.json :select3 -- 'map{"a":(1,2),"_":[],"x y"://*:b,"":(),"n":"1","t":true(),"m":map{1:2}}' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'map{"a":(1,2),"_":[],"x y"://*:b,"":(),"n":"1","t":true(),"m":map{1:2}}' :to-xml
+nodes.xml :delete3 -- 'map{"a":(1,2),"_":[],"x y"://*:b,"":(),"n":"1","t":true(),"m":map{1:2}}' :to-xml
+nodes.xml :replace3 -- 'map{"a":(1,2),"_":[],"x y"://*:b,"":(),"n":"1","t":true(),"m":map{1:2}}' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'map{"a":(1,2),"_":[],"x y"://*:b,"":(),"n":"1","t":true(),"m":map{1:2}}' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '[1,(),("a","b"),/,//@k]' :to-xmq
+nodes.xml :select3 -- '[1,(),("a","b"),/,//@k]' :to-xml
+nodes.xml :select3 -- '[1,(),("a","b"),/,//@k]' :to-json
+data.json :select3 -- '[1,(),("a","b"),/,//@k]' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '[1,(),("a","b"),/,//@k]' :to-xml
+nodes.xml :delete3 -- '[1,(),("a","b"),/,//@k]' :to-xml
+nodes.xml :replace3 -- '[1,(),("a","b"),/,//@k]' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '[1,(),("a","b"),/,//@k]' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '[]' :to-xmq
+nodes.xml :select3 -- '[]' :to-xml
+nodes.xml :select3 -- '[]' :to-json
+data.json :select3 -- '[]' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '[]' :to-xml
+nodes.xml :delete3 -- '[]' :to-xml
+nodes.xml :replace3 -- '[]' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '[]' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'map{}' :to-xmq
+nodes.xml :select3 -- 'map{}' :to-xml
+nodes.xml :select3 -- 'map{}' :to-json
+data.json :select3 -- 'map{}' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'map{}' :to-xml
+nodes.xml :delete3 -- 'map{}' :to-xml
+nodes.xml :replace3 -- 'map{}' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'map{}' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '[[1,2],[3]],map{"k":1e0}' :to-xmq
+nodes.xml :select3 -- '[[1,2],[3]],map{"k":1e0}' :to-xml
+nodes.xml :select3 -- '[[1,2],[3]],map{"k":1e0}' :to-json
+data.json :select3 -- '[[1,2],[3]],map{"k":1e0}' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '[[1,2],[3]],map{"k":1e0}' :to-xml
+nodes.xml :delete3 -- '[[1,2],[3]],map{"k":1e0}' :to-xml
+nodes.xml :replace3 -- '[[1,2],[3]],map{"k":1e0}' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '[[1,2],[3]],map{"k":1e0}' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'map{"f":abs#1}' :to-xmq
+nodes.xml :select3 -- 'map{"f":abs#1}' :to-xml
+nodes.xml :select3 -- 'map{"f":abs#1}' :to-json
+data.json :select3 -- 'map{"f":abs#1}' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'map{"f":abs#1}' :to-xml
+nodes.xml :delete3 -- 'map{"f":abs#1}' :to-xml
+nodes.xml :replace3 -- 'map{"f":abs#1}' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'map{"f":abs#1}' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'abs#1' :to-xmq
+nodes.xml :select3 -- 'abs#1' :to-xml
+nodes.xml :select3 -- 'abs#1' :to-json
+data.json :select3 -- 'abs#1' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'abs#1' :to-xml
+nodes.xml :delete3 -- 'abs#1' :to-xml
+nodes.xml :replace3 -- 'abs#1' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'abs#1' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'base-uri()' :to-xmq
+nodes.xml :select3 -- 'base-uri()' :to-xml
+nodes.xml :select3 -- 'base-uri()' :to-json
+data.json :select3 -- 'base-uri()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'base-uri()' :to-xml
+nodes.xml :delete3 -- 'base-uri()' :to-xml
+nodes.xml :replace3 -- 'base-uri()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'base-uri()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'document-uri(/)' :to-xmq
+nodes.xml :select3 -- 'document-uri(/)' :to-xml
+nodes.xml :select3 -- 'document-uri(/)' :to-json
+data.json :select3 -- 'document-uri(/)' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'document-uri(/)' :to-xml
+nodes.xml :delete3 -- 'document-uri(/)' :to-xml
+nodes.xml :replace3 -- 'document-uri(/)' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'document-uri(/)' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'static-base-uri()' :to-xmq
+nodes.xml :select3 -- 'static-base-uri()' :to-xml
+nodes.xml :select3 -- 'static-base-uri()' :to-json
+data.json :select3 -- 'static-base-uri()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'static-base-uri()' :to-xml
+nodes.xml :delete3 -- 'static-base-uri()' :to-xml
+nodes.xml :replace3 -- 'static-base-uri()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'static-base-uri()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'doc("a%20b/rel.xml")' :to-xmq
+nodes.xml :select3 -- 'doc("a%20b/rel.xml")' :to-xml
+nodes.xml :select3 -- 'doc("a%20b/rel.xml")' :to-json
+data.json :select3 -- 'doc("a%20b/rel.xml")' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'doc("a%20b/rel.xml")' :to-xml
+nodes.xml :delete3 -- 'doc("a%20b/rel.xml")' :to-xml
+nodes.xml :replace3 -- 'doc("a%20b/rel.xml")' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'doc("a%20b/rel.xml")' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'unparsed-text("param.xmq")' :to-xmq
+nodes.xml :select3 -- 'unparsed-text("param.xmq")' :to-xml
+nodes.xml :select3 -- 'unparsed-text("param.xmq")' :to-json
+data.json :select3 -- 'unparsed-text("param.xmq")' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'unparsed-text("param.xmq")' :to-xml
+nodes.xml :delete3 -- 'unparsed-text("param.xmq")' :to-xml
+nodes.xml :replace3 -- 'unparsed-text("param.xmq")' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'unparsed-text("param.xmq")' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'doc("nodes.xml") is /' :to-xmq
+nodes.xml :select3 -- 'doc("nodes.xml") is /' :to-xml
+nodes.xml :select3 -- 'doc("nodes.xml") is /' :to-json
+data.json :select3 -- 'doc("nodes.xml") is /' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'doc("nodes.xml") is /' :to-xml
+nodes.xml :delete3 -- 'doc("nodes.xml") is /' :to-xml
+nodes.xml :replace3 -- 'doc("nodes.xml") is /' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'doc("nodes.xml") is /' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//namespace-node()' :to-xmq
+nodes.xml :select3 -- '//namespace-node()' :to-xml
+nodes.xml :select3 -- '//namespace-node()' :to-json
+data.json :select3 -- '//namespace-node()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//namespace-node()' :to-xml
+nodes.xml :delete3 -- '//namespace-node()' :to-xml
+nodes.xml :replace3 -- '//namespace-node()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//namespace-node()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//*:a[1]/namespace::*' :to-xmq
+nodes.xml :select3 -- '//*:a[1]/namespace::*' :to-xml
+nodes.xml :select3 -- '//*:a[1]/namespace::*' :to-json
+data.json :select3 -- '//*:a[1]/namespace::*' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//*:a[1]/namespace::*' :to-xml
+nodes.xml :delete3 -- '//*:a[1]/namespace::*' :to-xml
+nodes.xml :replace3 -- '//*:a[1]/namespace::*' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//*:a[1]/namespace::*' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'trace(1,"l")' :to-xmq
+nodes.xml :select3 -- 'trace(1,"l")' :to-xml
+nodes.xml :select3 -- 'trace(1,"l")' :to-json
+data.json :select3 -- 'trace(1,"l")' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'trace(1,"l")' :to-xml
+nodes.xml :delete3 -- 'trace(1,"l")' :to-xml
+nodes.xml :replace3 -- 'trace(1,"l")' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'trace(1,"l")' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'error()' :to-xmq
+nodes.xml :select3 -- 'error()' :to-xml
+nodes.xml :select3 -- 'error()' :to-json
+data.json :select3 -- 'error()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'error()' :to-xml
+nodes.xml :delete3 -- 'error()' :to-xml
+nodes.xml :replace3 -- 'error()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'error()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '1 idiv 0' :to-xmq
+nodes.xml :select3 -- '1 idiv 0' :to-xml
+nodes.xml :select3 -- '1 idiv 0' :to-json
+data.json :select3 -- '1 idiv 0' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '1 idiv 0' :to-xml
+nodes.xml :delete3 -- '1 idiv 0' :to-xml
+nodes.xml :replace3 -- '1 idiv 0' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '1 idiv 0' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '$x' :to-xmq
+nodes.xml :select3 -- '$x' :to-xml
+nodes.xml :select3 -- '$x' :to-json
+data.json :select3 -- '$x' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '$x' :to-xml
+nodes.xml :delete3 -- '$x' :to-xml
+nodes.xml :replace3 -- '$x' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '$x' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'foo(' :to-xmq
+nodes.xml :select3 -- 'foo(' :to-xml
+nodes.xml :select3 -- 'foo(' :to-json
+data.json :select3 -- 'foo(' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'foo(' :to-xml
+nodes.xml :delete3 -- 'foo(' :to-xml
+nodes.xml :replace3 -- 'foo(' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'foo(' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '1 +'$'\n'' +'$'\n'']' :to-xmq
+nodes.xml :select3 -- '1 +'$'\n'' +'$'\n'']' :to-xml
+nodes.xml :select3 -- '1 +'$'\n'' +'$'\n'']' :to-json
+data.json :select3 -- '1 +'$'\n'' +'$'\n'']' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '1 +'$'\n'' +'$'\n'']' :to-xml
+nodes.xml :delete3 -- '1 +'$'\n'' +'$'\n'']' :to-xml
+nodes.xml :replace3 -- '1 +'$'\n'' +'$'\n'']' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '1 +'$'\n'' +'$'\n'']' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- // :to-xmq
+nodes.xml :select3 -- // :to-xml
+nodes.xml :select3 -- // :to-json
+data.json :select3 -- // :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- // :to-xml
+nodes.xml :delete3 -- // :to-xml
+nodes.xml :replace3 -- // 'N&<w>' :to-xml
+nodes.xml :for-each3 -- // '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'parse-xml("<q><w/></q>")' :to-xmq
+nodes.xml :select3 -- 'parse-xml("<q><w/></q>")' :to-xml
+nodes.xml :select3 -- 'parse-xml("<q><w/></q>")' :to-json
+data.json :select3 -- 'parse-xml("<q><w/></q>")' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'parse-xml("<q><w/></q>")' :to-xml
+nodes.xml :delete3 -- 'parse-xml("<q><w/></q>")' :to-xml
+nodes.xml :replace3 -- 'parse-xml("<q><w/></q>")' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'parse-xml("<q><w/></q>")' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'parse-xml("<q/>")/*, parse-xml-fragment("a<b/>c")' :to-xmq
+nodes.xml :select3 -- 'parse-xml("<q/>")/*, parse-xml-fragment("a<b/>c")' :to-xml
+nodes.xml :select3 -- 'parse-xml("<q/>")/*, parse-xml-fragment("a<b/>c")' :to-json
+data.json :select3 -- 'parse-xml("<q/>")/*, parse-xml-fragment("a<b/>c")' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'parse-xml("<q/>")/*, parse-xml-fragment("a<b/>c")' :to-xml
+nodes.xml :delete3 -- 'parse-xml("<q/>")/*, parse-xml-fragment("a<b/>c")' :to-xml
+nodes.xml :replace3 -- 'parse-xml("<q/>")/*, parse-xml-fragment("a<b/>c")' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'parse-xml("<q/>")/*, parse-xml-fragment("a<b/>c")' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'xs:QName("p:a"),xs:date("2020-01-01")' :to-xmq
+nodes.xml :select3 -- 'xs:QName("p:a"),xs:date("2020-01-01")' :to-xml
+nodes.xml :select3 -- 'xs:QName("p:a"),xs:date("2020-01-01")' :to-json
+data.json :select3 -- 'xs:QName("p:a"),xs:date("2020-01-01")' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'xs:QName("p:a"),xs:date("2020-01-01")' :to-xml
+nodes.xml :delete3 -- 'xs:QName("p:a"),xs:date("2020-01-01")' :to-xml
+nodes.xml :replace3 -- 'xs:QName("p:a"),xs:date("2020-01-01")' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'xs:QName("p:a"),xs:date("2020-01-01")' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'json-to-xml("[1]")' :to-xmq
+nodes.xml :select3 -- 'json-to-xml("[1]")' :to-xml
+nodes.xml :select3 -- 'json-to-xml("[1]")' :to-json
+data.json :select3 -- 'json-to-xml("[1]")' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'json-to-xml("[1]")' :to-xml
+nodes.xml :delete3 -- 'json-to-xml("[1]")' :to-xml
+nodes.xml :replace3 -- 'json-to-xml("[1]")' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'json-to-xml("[1]")' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'load-xquery-module("a")' :to-xmq
+nodes.xml :select3 -- 'load-xquery-module("a")' :to-xml
+nodes.xml :select3 -- 'load-xquery-module("a")' :to-json
+data.json :select3 -- 'load-xquery-module("a")' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'load-xquery-module("a")' :to-xml
+nodes.xml :delete3 -- 'load-xquery-module("a")' :to-xml
+nodes.xml :replace3 -- 'load-xquery-module("a")' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'load-xquery-module("a")' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'collection()' :to-xmq
+nodes.xml :select3 -- 'collection()' :to-xml
+nodes.xml :select3 -- 'collection()' :to-json
+data.json :select3 -- 'collection()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'collection()' :to-xml
+nodes.xml :delete3 -- 'collection()' :to-xml
+nodes.xml :replace3 -- 'collection()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'collection()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'implicit-timezone()' :to-xmq
+nodes.xml :select3 -- 'implicit-timezone()' :to-xml
+nodes.xml :select3 -- 'implicit-timezone()' :to-json
+data.json :select3 -- 'implicit-timezone()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'implicit-timezone()' :to-xml
+nodes.xml :delete3 -- 'implicit-timezone()' :to-xml
+nodes.xml :replace3 -- 'implicit-timezone()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'implicit-timezone()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//*:a/@k/..' :to-xmq
+nodes.xml :select3 -- '//*:a/@k/..' :to-xml
+nodes.xml :select3 -- '//*:a/@k/..' :to-json
+data.json :select3 -- '//*:a/@k/..' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//*:a/@k/..' :to-xml
+nodes.xml :delete3 -- '//*:a/@k/..' :to-xml
+nodes.xml :replace3 -- '//*:a/@k/..' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//*:a/@k/..' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '//*:a[@k="1"]/text()' :to-xmq
+nodes.xml :select3 -- '//*:a[@k="1"]/text()' :to-xml
+nodes.xml :select3 -- '//*:a[@k="1"]/text()' :to-json
+data.json :select3 -- '//*:a[@k="1"]/text()' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '//*:a[@k="1"]/text()' :to-xml
+nodes.xml :delete3 -- '//*:a[@k="1"]/text()' :to-xml
+nodes.xml :replace3 -- '//*:a[@k="1"]/text()' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '//*:a[@k="1"]/text()' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- //entity :to-xmq
+nodes.xml :select3 -- //entity :to-xml
+nodes.xml :select3 -- //entity :to-json
+data.json :select3 -- //entity :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- //entity :to-xml
+nodes.xml :delete3 -- //entity :to-xml
+nodes.xml :replace3 -- //entity 'N&<w>' :to-xml
+nodes.xml :for-each3 -- //entity '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'string(/)' :to-xmq
+nodes.xml :select3 -- 'string(/)' :to-xml
+nodes.xml :select3 -- 'string(/)' :to-json
+data.json :select3 -- 'string(/)' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'string(/)' :to-xml
+nodes.xml :delete3 -- 'string(/)' :to-xml
+nodes.xml :replace3 -- 'string(/)' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'string(/)' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'element-with-id("i")' :to-xmq
+nodes.xml :select3 -- 'element-with-id("i")' :to-xml
+nodes.xml :select3 -- 'element-with-id("i")' :to-json
+data.json :select3 -- 'element-with-id("i")' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'element-with-id("i")' :to-xml
+nodes.xml :delete3 -- 'element-with-id("i")' :to-xml
+nodes.xml :replace3 -- 'element-with-id("i")' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'element-with-id("i")' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '(1 to 3)!<a/>' :to-xmq
+nodes.xml :select3 -- '(1 to 3)!<a/>' :to-xml
+nodes.xml :select3 -- '(1 to 3)!<a/>' :to-json
+data.json :select3 -- '(1 to 3)!<a/>' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '(1 to 3)!<a/>' :to-xml
+nodes.xml :delete3 -- '(1 to 3)!<a/>' :to-xml
+nodes.xml :replace3 -- '(1 to 3)!<a/>' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '(1 to 3)!<a/>' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- '"é","𝄞"' :to-xmq
+nodes.xml :select3 -- '"é","𝄞"' :to-xml
+nodes.xml :select3 -- '"é","𝄞"' :to-json
+data.json :select3 -- '"é","𝄞"' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- '"é","𝄞"' :to-xml
+nodes.xml :delete3 -- '"é","𝄞"' :to-xml
+nodes.xml :replace3 -- '"é","𝄞"' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- '"é","𝄞"' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'fold-left(1 to 990,[],function($a,$i){[$a]})' :to-xmq
+nodes.xml :select3 -- 'fold-left(1 to 990,[],function($a,$i){[$a]})' :to-xml
+nodes.xml :select3 -- 'fold-left(1 to 990,[],function($a,$i){[$a]})' :to-json
+data.json :select3 -- 'fold-left(1 to 990,[],function($a,$i){[$a]})' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'fold-left(1 to 990,[],function($a,$i){[$a]})' :to-xml
+nodes.xml :delete3 -- 'fold-left(1 to 990,[],function($a,$i){[$a]})' :to-xml
+nodes.xml :replace3 -- 'fold-left(1 to 990,[],function($a,$i){[$a]})' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'fold-left(1 to 990,[],function($a,$i){[$a]})' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'fold-left(1 to 1010,[],function($a,$i){[$a]})' :to-xmq
+nodes.xml :select3 -- 'fold-left(1 to 1010,[],function($a,$i){[$a]})' :to-xml
+nodes.xml :select3 -- 'fold-left(1 to 1010,[],function($a,$i){[$a]})' :to-json
+data.json :select3 -- 'fold-left(1 to 1010,[],function($a,$i){[$a]})' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'fold-left(1 to 1010,[],function($a,$i){[$a]})' :to-xml
+nodes.xml :delete3 -- 'fold-left(1 to 1010,[],function($a,$i){[$a]})' :to-xml
+nodes.xml :replace3 -- 'fold-left(1 to 1010,[],function($a,$i){[$a]})' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'fold-left(1 to 1010,[],function($a,$i){[$a]})' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'for $i in 1 to 3 return //*:a[$i]' :to-xmq
+nodes.xml :select3 -- 'for $i in 1 to 3 return //*:a[$i]' :to-xml
+nodes.xml :select3 -- 'for $i in 1 to 3 return //*:a[$i]' :to-json
+data.json :select3 -- 'for $i in 1 to 3 return //*:a[$i]' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'for $i in 1 to 3 return //*:a[$i]' :to-xml
+nodes.xml :delete3 -- 'for $i in 1 to 3 return //*:a[$i]' :to-xml
+nodes.xml :replace3 -- 'for $i in 1 to 3 return //*:a[$i]' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'for $i in 1 to 3 return //*:a[$i]' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 -- 'root(parse-xml("<a><b/></a>")//b)' :to-xmq
+nodes.xml :select3 -- 'root(parse-xml("<a><b/></a>")//b)' :to-xml
+nodes.xml :select3 -- 'root(parse-xml("<a><b/></a>")//b)' :to-json
+data.json :select3 -- 'root(parse-xml("<a><b/></a>")//b)' :to-json
+-i '<r xmlns:p="q"><a k="v"/></r>' :select3 -- 'root(parse-xml("<a><b/></a>")//b)' :to-xml
+nodes.xml :delete3 -- 'root(parse-xml("<a><b/></a>")//b)' :to-xml
+nodes.xml :replace3 -- 'root(parse-xml("<a><b/></a>")//b)' 'N&<w>' :to-xml
+nodes.xml :for-each3 -- 'root(parse-xml("<a><b/></a>")//b)' '--shell=echo ${..} ${.} ${k}'
+nodes.xml :select3 '$x' 'x=a b' :to-xml
+nodes.xml :select3 '$p:x' 'x=a b' :to-xml
+nodes.xml :select3 '$x/*,1' 'x=a b' :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' 'x=a b' :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' 'x=a b' :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' 'x=a b' :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' 'x=a b'
+nodes.xml :replace3 '//*:a' T 'x=a b'
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' 'x=a b'
+nodes.xml :select3 '$x' 'x=it'"'"'s "q"' :to-xml
+nodes.xml :select3 '$p:x' 'x=it'"'"'s "q"' :to-xml
+nodes.xml :select3 '$x/*,1' 'x=it'"'"'s "q"' :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' 'x=it'"'"'s "q"' :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' 'x=it'"'"'s "q"' :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' 'x=it'"'"'s "q"' :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' 'x=it'"'"'s "q"'
+nodes.xml :replace3 '//*:a' T 'x=it'"'"'s "q"'
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' 'x=it'"'"'s "q"'
+nodes.xml :select3 '$x' x:=1+1 :to-xml
+nodes.xml :select3 '$p:x' x:=1+1 :to-xml
+nodes.xml :select3 '$x/*,1' x:=1+1 :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x:=1+1 :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x:=1+1 :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x:=1+1 :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x:=1+1
+nodes.xml :replace3 '//*:a' T x:=1+1
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x:=1+1
+nodes.xml :select3 '$x' x@=param.xmq :to-xml
+nodes.xml :select3 '$p:x' x@=param.xmq :to-xml
+nodes.xml :select3 '$x/*,1' x@=param.xmq :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x@=param.xmq :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x@=param.xmq :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x@=param.xmq :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x@=param.xmq
+nodes.xml :replace3 '//*:a' T x@=param.xmq
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x@=param.xmq
+nodes.xml :select3 '$x' x@=data.json :to-xml
+nodes.xml :select3 '$p:x' x@=data.json :to-xml
+nodes.xml :select3 '$x/*,1' x@=data.json :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x@=data.json :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x@=data.json :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x@=data.json :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x@=data.json
+nodes.xml :replace3 '//*:a' T x@=data.json
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x@=data.json
+nodes.xml :select3 '$x' x@=nodes.xml :to-xml
+nodes.xml :select3 '$p:x' x@=nodes.xml :to-xml
+nodes.xml :select3 '$x/*,1' x@=nodes.xml :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x@=nodes.xml :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x@=nodes.xml :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x@=nodes.xml :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x@=nodes.xml
+nodes.xml :replace3 '//*:a' T x@=nodes.xml
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x@=nodes.xml
+nodes.xml :select3 '$x' x@=broken.txt :to-xml
+nodes.xml :select3 '$p:x' x@=broken.txt :to-xml
+nodes.xml :select3 '$x/*,1' x@=broken.txt :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x@=broken.txt :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x@=broken.txt :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x@=broken.txt :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x@=broken.txt
+nodes.xml :replace3 '//*:a' T x@=broken.txt
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x@=broken.txt
+nodes.xml :select3 '$x' x@=param.yaml :to-xml
+nodes.xml :select3 '$p:x' x@=param.yaml :to-xml
+nodes.xml :select3 '$x/*,1' x@=param.yaml :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x@=param.yaml :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x@=param.yaml :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x@=param.yaml :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x@=param.yaml
+nodes.xml :replace3 '//*:a' T x@=param.yaml
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x@=param.yaml
+nodes.xml :select3 '$x' 'x:=)' :to-xml
+nodes.xml :select3 '$p:x' 'x:=)' :to-xml
+nodes.xml :select3 '$x/*,1' 'x:=)' :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' 'x:=)' :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' 'x:=)' :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' 'x:=)' :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' 'x:=)'
+nodes.xml :replace3 '//*:a' T 'x:=)'
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' 'x:=)'
+nodes.xml :select3 '$x' 'x:=$y' y=1 :to-xml
+nodes.xml :select3 '$p:x' 'x:=$y' y=1 :to-xml
+nodes.xml :select3 '$x/*,1' 'x:=$y' y=1 :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' 'x:=$y' y=1 :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' 'x:=$y' y=1 :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' 'x:=$y' y=1 :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' 'x:=$y' y=1
+nodes.xml :replace3 '//*:a' T 'x:=$y' y=1
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' 'x:=$y' y=1
+nodes.xml :select3 '$x' p:x=1 :to-xml
+nodes.xml :select3 '$p:x' p:x=1 :to-xml
+nodes.xml :select3 '$x/*,1' p:x=1 :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' p:x=1 :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' p:x=1 :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' p:x=1 :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' p:x=1
+nodes.xml :replace3 '//*:a' T p:x=1
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' p:x=1
+nodes.xml :select3 '$x' q:x=1 :to-xml
+nodes.xml :select3 '$p:x' q:x=1 :to-xml
+nodes.xml :select3 '$x/*,1' q:x=1 :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' q:x=1 :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' q:x=1 :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' q:x=1 :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' q:x=1
+nodes.xml :replace3 '//*:a' T q:x=1
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' q:x=1
+nodes.xml :select3 '$x' x=1 x=2 :to-xml
+nodes.xml :select3 '$p:x' x=1 x=2 :to-xml
+nodes.xml :select3 '$x/*,1' x=1 x=2 :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x=1 x=2 :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x=1 x=2 :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x=1 x=2 :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x=1 x=2
+nodes.xml :replace3 '//*:a' T x=1 x=2
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x=1 x=2
+nodes.xml :select3 '$x' x@=param.xmq x=2 :to-xml
+nodes.xml :select3 '$p:x' x@=param.xmq x=2 :to-xml
+nodes.xml :select3 '$x/*,1' x@=param.xmq x=2 :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x@=param.xmq x=2 :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x@=param.xmq x=2 :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x@=param.xmq x=2 :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x@=param.xmq x=2
+nodes.xml :replace3 '//*:a' T x@=param.xmq x=2
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x@=param.xmq x=2
+nodes.xml :select3 '$x' x= :to-xml
+nodes.xml :select3 '$p:x' x= :to-xml
+nodes.xml :select3 '$x/*,1' x= :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x= :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x= :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x= :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x=
+nodes.xml :replace3 '//*:a' T x=
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x=
+nodes.xml :select3 '$x' x:= :to-xml
+nodes.xml :select3 '$p:x' x:= :to-xml
+nodes.xml :select3 '$x/*,1' x:= :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x:= :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x:= :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x:= :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x:=
+nodes.xml :replace3 '//*:a' T x:=
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x:=
+nodes.xml :select3 '$x' x:=//a :to-xml
+nodes.xml :select3 '$p:x' x:=//a :to-xml
+nodes.xml :select3 '$x/*,1' x:=//a :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' x:=//a :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' x:=//a :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' x:=//a :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' x:=//a
+nodes.xml :replace3 '//*:a' T x:=//a
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' x:=//a
+nodes.xml :select3 '$x' 'x:=(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1' x :to-xml
+nodes.xml :select3 '$p:x' 'x:=(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1' x :to-xml
+nodes.xml :select3 '$x/*,1' 'x:=(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1' x :to-xml
+nodes.xml :select3 'doc("xmq-param:x")' 'x:=(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1' x :to-xml
+nodes.xml :select3 'deep-equal($x,doc("xmq-param:x"))' 'x:=(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1' x :to-xml
+nodes.xml :select3 'document-uri($x),base-uri($x)' 'x:=(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1' x :to-xml
+nodes.xml :delete3 '//*:a[@k=$x]' 'x:=(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1' x
+nodes.xml :replace3 '//*:a' T 'x:=(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1' x
+nodes.xml :for-each3 '//*:a[@k!=$x]' '--shell=echo a' 'x:=(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1' x
+nodes.xml :for-each3 '//*:a' '--shell=echo ${..}-${.}'
+nodes.xml :for-each3 '/*' '--shell=echo ${..}-${.}'
+nodes.xml :for-each3 //@k '--shell=echo ${..}-${.}'
+nodes.xml :for-each3 '//text()' '--shell=echo ${..}-${.}'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo ${..}-${.}'
+nodes.xml :for-each3 / '--shell=echo ${..}-${.}'
+nodes.xml :for-each3 1 '--shell=echo ${..}-${.}'
+nodes.xml :for-each3 '//*:a' '--shell=echo "${b}" ${m-n} ${å}'
+nodes.xml :for-each3 '/*' '--shell=echo "${b}" ${m-n} ${å}'
+nodes.xml :for-each3 //@k '--shell=echo "${b}" ${m-n} ${å}'
+nodes.xml :for-each3 '//text()' '--shell=echo "${b}" ${m-n} ${å}'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo "${b}" ${m-n} ${å}'
+nodes.xml :for-each3 / '--shell=echo "${b}" ${m-n} ${å}'
+nodes.xml :for-each3 1 '--shell=echo "${b}" ${m-n} ${å}'
+nodes.xml :for-each3 '//*:a' '--shell=echo ${p:q} ${q}'
+nodes.xml :for-each3 '/*' '--shell=echo ${p:q} ${q}'
+nodes.xml :for-each3 //@k '--shell=echo ${p:q} ${q}'
+nodes.xml :for-each3 '//text()' '--shell=echo ${p:q} ${q}'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo ${p:q} ${q}'
+nodes.xml :for-each3 / '--shell=echo ${p:q} ${q}'
+nodes.xml :for-each3 1 '--shell=echo ${p:q} ${q}'
+nodes.xml :for-each3 '//*:a' '--shell=cat; echo $?'
+nodes.xml :for-each3 '/*' '--shell=cat; echo $?'
+nodes.xml :for-each3 //@k '--shell=cat; echo $?'
+nodes.xml :for-each3 '//text()' '--shell=cat; echo $?'
+nodes.xml :for-each3 'reverse(//*)' '--shell=cat; echo $?'
+nodes.xml :for-each3 / '--shell=cat; echo $?'
+nodes.xml :for-each3 1 '--shell=cat; echo $?'
+nodes.xml :for-each3 '//*:a' '--shell=exit 3'
+nodes.xml :for-each3 '/*' '--shell=exit 3'
+nodes.xml :for-each3 //@k '--shell=exit 3'
+nodes.xml :for-each3 '//text()' '--shell=exit 3'
+nodes.xml :for-each3 'reverse(//*)' '--shell=exit 3'
+nodes.xml :for-each3 / '--shell=exit 3'
+nodes.xml :for-each3 1 '--shell=exit 3'
+nodes.xml :for-each3 '//*:a' '--shell=echo err >&2; echo out'
+nodes.xml :for-each3 '/*' '--shell=echo err >&2; echo out'
+nodes.xml :for-each3 //@k '--shell=echo err >&2; echo out'
+nodes.xml :for-each3 '//text()' '--shell=echo err >&2; echo out'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo err >&2; echo out'
+nodes.xml :for-each3 / '--shell=echo err >&2; echo out'
+nodes.xml :for-each3 1 '--shell=echo err >&2; echo out'
+nodes.xml :for-each3 '//*:a' --shell=nosuch
+nodes.xml :for-each3 '/*' --shell=nosuch
+nodes.xml :for-each3 //@k --shell=nosuch
+nodes.xml :for-each3 '//text()' --shell=nosuch
+nodes.xml :for-each3 'reverse(//*)' --shell=nosuch
+nodes.xml :for-each3 / --shell=nosuch
+nodes.xml :for-each3 1 --shell=nosuch
+nodes.xml :for-each3 '//*:a' '--shell=echo ${} x'
+nodes.xml :for-each3 '/*' '--shell=echo ${} x'
+nodes.xml :for-each3 //@k '--shell=echo ${} x'
+nodes.xml :for-each3 '//text()' '--shell=echo ${} x'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo ${} x'
+nodes.xml :for-each3 / '--shell=echo ${} x'
+nodes.xml :for-each3 1 '--shell=echo ${} x'
+nodes.xml :for-each3 '//*:a' '--shell=echo ${a'
+nodes.xml :for-each3 '/*' '--shell=echo ${a'
+nodes.xml :for-each3 //@k '--shell=echo ${a'
+nodes.xml :for-each3 '//text()' '--shell=echo ${a'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo ${a'
+nodes.xml :for-each3 / '--shell=echo ${a'
+nodes.xml :for-each3 1 '--shell=echo ${a'
+nodes.xml :for-each3 '//*:a' '--shell=echo ${b}${b} $'
+nodes.xml :for-each3 '/*' '--shell=echo ${b}${b} $'
+nodes.xml :for-each3 //@k '--shell=echo ${b}${b} $'
+nodes.xml :for-each3 '//text()' '--shell=echo ${b}${b} $'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo ${b}${b} $'
+nodes.xml :for-each3 / '--shell=echo ${b}${b} $'
+nodes.xml :for-each3 1 '--shell=echo ${b}${b} $'
+nodes.xml :for-each3 '//*:a' '--shell=echo ${1} ${a${b}}'
+nodes.xml :for-each3 '/*' '--shell=echo ${1} ${a${b}}'
+nodes.xml :for-each3 //@k '--shell=echo ${1} ${a${b}}'
+nodes.xml :for-each3 '//text()' '--shell=echo ${1} ${a${b}}'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo ${1} ${a${b}}'
+nodes.xml :for-each3 / '--shell=echo ${1} ${a${b}}'
+nodes.xml :for-each3 1 '--shell=echo ${1} ${a${b}}'
+nodes.xml :for-each3 '//*:a' '--shell=echo $PATH_X ${FOO} $FOO'
+nodes.xml :for-each3 '/*' '--shell=echo $PATH_X ${FOO} $FOO'
+nodes.xml :for-each3 //@k '--shell=echo $PATH_X ${FOO} $FOO'
+nodes.xml :for-each3 '//text()' '--shell=echo $PATH_X ${FOO} $FOO'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo $PATH_X ${FOO} $FOO'
+nodes.xml :for-each3 / '--shell=echo $PATH_X ${FOO} $FOO'
+nodes.xml :for-each3 1 '--shell=echo $PATH_X ${FOO} $FOO'
+nodes.xml :for-each3 '//*:a' '--shell=echo ${k} ${@k}'
+nodes.xml :for-each3 '/*' '--shell=echo ${k} ${@k}'
+nodes.xml :for-each3 //@k '--shell=echo ${k} ${@k}'
+nodes.xml :for-each3 '//text()' '--shell=echo ${k} ${@k}'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo ${k} ${@k}'
+nodes.xml :for-each3 / '--shell=echo ${k} ${@k}'
+nodes.xml :for-each3 1 '--shell=echo ${k} ${@k}'
+nodes.xml :for-each3 '//*:a' '--shell=echo ${text}'
+nodes.xml :for-each3 '/*' '--shell=echo ${text}'
+nodes.xml :for-each3 //@k '--shell=echo ${text}'
+nodes.xml :for-each3 '//text()' '--shell=echo ${text}'
+nodes.xml :for-each3 'reverse(//*)' '--shell=echo ${text}'
+nodes.xml :for-each3 / '--shell=echo ${text}'
+nodes.xml :for-each3 1 '--shell=echo ${text}'
+nodes.xml :for-each3 '//*:a' '--shell=printf "%s\n" "${.}"'
+nodes.xml :for-each3 '/*' '--shell=printf "%s\n" "${.}"'
+nodes.xml :for-each3 //@k '--shell=printf "%s\n" "${.}"'
+nodes.xml :for-each3 '//text()' '--shell=printf "%s\n" "${.}"'
+nodes.xml :for-each3 'reverse(//*)' '--shell=printf "%s\n" "${.}"'
+nodes.xml :for-each3 / '--shell=printf "%s\n" "${.}"'
+nodes.xml :for-each3 1 '--shell=printf "%s\n" "${.}"'
+nodes.xml :for-each3 '//*:a' '--shell=read x; echo r$x'
+nodes.xml :for-each3 '/*' '--shell=read x; echo r$x'
+nodes.xml :for-each3 //@k '--shell=read x; echo r$x'
+nodes.xml :for-each3 '//text()' '--shell=read x; echo r$x'
+nodes.xml :for-each3 'reverse(//*)' '--shell=read x; echo r$x'
+nodes.xml :for-each3 / '--shell=read x; echo r$x'
+nodes.xml :for-each3 1 '--shell=read x; echo r$x'
+nodes.xml :for-each3 '//*:a' '--shell=('
+nodes.xml :for-each3 '/*' '--shell=('
+nodes.xml :for-each3 //@k '--shell=('
+nodes.xml :for-each3 '//text()' '--shell=('
+nodes.xml :for-each3 'reverse(//*)' '--shell=('
+nodes.xml :for-each3 / '--shell=('
+nodes.xml :for-each3 1 '--shell=('
+nodes.xml :for-each3 '//*:a' '--shell=echo a' :to-xml
+nodes.xml :for-each3 '//*:a' :to-xml
+nodes.xml :replace3 '//*:a'
+nodes.xml :select3
+nodes.xml :replace3 '//*:a' :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :select3 '"a"="A"' :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :delete3 '"a"="A"' :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :select3 //a :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :delete3 //a :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :select3 'default-collation()' :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :delete3 'default-collation()' :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :select3 'count(//a)' :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :delete3 'count(//a)' :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :select3 '//a[.="XENTYIN"]' :to-xml
+'--default-collation=http://www.w3.org/2013/collation/UCA?strength=primary' nodes.xml :delete3 '//a[.="XENTYIN"]' :to-xml
+--default-collation=x nodes.xml :select3 '"a"="A"' :to-xml
+--default-collation=x nodes.xml :delete3 '"a"="A"' :to-xml
+--default-collation=x nodes.xml :select3 //a :to-xml
+--default-collation=x nodes.xml :delete3 //a :to-xml
+--default-collation=x nodes.xml :select3 'default-collation()' :to-xml
+--default-collation=x nodes.xml :delete3 'default-collation()' :to-xml
+--default-collation=x nodes.xml :select3 'count(//a)' :to-xml
+--default-collation=x nodes.xml :delete3 'count(//a)' :to-xml
+--default-collation=x nodes.xml :select3 '//a[.="XENTYIN"]' :to-xml
+--default-collation=x nodes.xml :delete3 '//a[.="XENTYIN"]' :to-xml
+--default-collation= nodes.xml :select3 '"a"="A"' :to-xml
+--default-collation= nodes.xml :delete3 '"a"="A"' :to-xml
+--default-collation= nodes.xml :select3 //a :to-xml
+--default-collation= nodes.xml :delete3 //a :to-xml
+--default-collation= nodes.xml :select3 'default-collation()' :to-xml
+--default-collation= nodes.xml :delete3 'default-collation()' :to-xml
+--default-collation= nodes.xml :select3 'count(//a)' :to-xml
+--default-collation= nodes.xml :delete3 'count(//a)' :to-xml
+--default-collation= nodes.xml :select3 '//a[.="XENTYIN"]' :to-xml
+--default-collation= nodes.xml :delete3 '//a[.="XENTYIN"]' :to-xml
+--default-element-namespace=d nodes.xml :select3 '"a"="A"' :to-xml
+--default-element-namespace=d nodes.xml :delete3 '"a"="A"' :to-xml
+--default-element-namespace=d nodes.xml :select3 //a :to-xml
+--default-element-namespace=d nodes.xml :delete3 //a :to-xml
+--default-element-namespace=d nodes.xml :select3 'default-collation()' :to-xml
+--default-element-namespace=d nodes.xml :delete3 'default-collation()' :to-xml
+--default-element-namespace=d nodes.xml :select3 'count(//a)' :to-xml
+--default-element-namespace=d nodes.xml :delete3 'count(//a)' :to-xml
+--default-element-namespace=d nodes.xml :select3 '//a[.="XENTYIN"]' :to-xml
+--default-element-namespace=d nodes.xml :delete3 '//a[.="XENTYIN"]' :to-xml
+--default-element-namespace= nodes.xml :select3 '"a"="A"' :to-xml
+--default-element-namespace= nodes.xml :delete3 '"a"="A"' :to-xml
+--default-element-namespace= nodes.xml :select3 //a :to-xml
+--default-element-namespace= nodes.xml :delete3 //a :to-xml
+--default-element-namespace= nodes.xml :select3 'default-collation()' :to-xml
+--default-element-namespace= nodes.xml :delete3 'default-collation()' :to-xml
+--default-element-namespace= nodes.xml :select3 'count(//a)' :to-xml
+--default-element-namespace= nodes.xml :delete3 'count(//a)' :to-xml
+--default-element-namespace= nodes.xml :select3 '//a[.="XENTYIN"]' :to-xml
+--default-element-namespace= nodes.xml :delete3 '//a[.="XENTYIN"]' :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :select3 '"a"="A"' :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :delete3 '"a"="A"' :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :select3 //a :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :delete3 //a :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :select3 'default-collation()' :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :delete3 'default-collation()' :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :select3 'count(//a)' :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :delete3 'count(//a)' :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :select3 '//a[.="XENTYIN"]' :to-xml
+--default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive nodes.xml :delete3 '//a[.="XENTYIN"]' :to-xml
+nodes.xml :delete3 '//*:a' :select3 'base-uri()' :to-xml
+nodes.xml :select3 / :select3 'base-uri(),document-uri(/)' :to-xml
+nodes.xml :select3 '//*:a' :select3 '//*:b' :to-xml
+nodes.xml :select3 1 :add-root r :replace3 '/*' 2 :to-xml
+nodes.xml :replace3 //@k '<&">' :select //@k :to-xml
+nodes.xml :parse --as=x data.json :select3 / :to-json
+-z :select3 1+1 :to-xml
+-z :select3 / :to-xml
+-z :delete3 //a :to-xml
+:help select3
+:help delete3
+:help replace3
+:help for-each3

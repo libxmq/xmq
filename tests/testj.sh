@@ -97,6 +97,22 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+# XPath 3.1. for-each3 needs /bin/sh.
+for i in tests/select3_???_*.test
+do
+    if [ -n "$FILTER" ] && [[ ! "$i" =~ $FILTER ]]; then continue; fi
+    tests/test_select3.sh "$PROG" "$OUTPUT" "$i"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+done
+
+if [ -z "$FILTER" ] || [[ "select3" =~ $FILTER ]]
+then
+    tests/test_cmd_010_select3.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+    tests/test_cmd_012_xpath3_edit.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 if [ -z "$FILTER" ] || [[ "xpath_default_namespace" =~ $FILTER ]]
 then
     tests/test_cmd_013_xpath_default_namespace.sh "$PROG" "$OUTPUT"

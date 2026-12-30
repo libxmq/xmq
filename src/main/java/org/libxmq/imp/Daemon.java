@@ -69,6 +69,13 @@ final class Daemon
         return r == null ? System.getenv(name) : r.env.get(name);
     }
 
+    /** The environment of the caller. */
+    static Map<String, String> environment()
+    {
+        Request r = request_.get();
+        return r == null ? System.getenv() : r.env;
+    }
+
     /** True if the stdout of the caller is a terminal, only valid when active. */
     static boolean terminal()
     {

@@ -1,8 +1,8 @@
 #!/bin/bash
 # libxmq - Copyright 2026 Fredrik Öhrström (spdx: MIT)
 #
-# The XPath 3.1 commands delete3, replace3 and for-each3, which evaluate like select3. Only
-# run by the C test suite, xmqj does not have them. Skipped by tests/test.sh when xpath31 is
+# The XPath 3.1 commands delete3, replace3 and for-each3, which evaluate like select3. Also
+# run with xmqj. Skipped by tests/test.sh when xpath31 is
 # excluded, and on windows, where for-each3 --shell is not implemented.
 
 . "$(dirname "$0")/common.sh"
@@ -55,6 +55,12 @@ check "delete3 keeps the document node" 0 '<library/>' \
 check "delete3 with a parameter and the default collation" 0 '<library><book id="b1" year="1954"><title>Fellowship</title><price>12.50</price></book></library>' \
       --default-collation='http://www.w3.org/2013/collation/UCA?strength=primary' $B :delete3 '//book[title = ("dune", $t)]' t=1984 :to-xml
 
+check "delete3 of nodes that are not in the document" 0 '<library/>' \
+      $B :delete3 'parse-xml("<q><w/></q>")//*, parse-xml-fragment("a<b/>"), //book' :to-xml
+
+check "replace3 of nodes that are not in the document" 0 '<library>X</library>' \
+      $B :replace3 'parse-xml("<q><w/></q>")//*, /library' X :to-xml
+
 check "delete3 needs nodes" 1 'xmq: delete3 needs nodes, the result has the xs:integer 1' \
       $B :delete3 '1, //book' :to-xml
 
@@ -80,6 +86,11 @@ book Fellowship' \
 check "for-each3 an attribute runs for its element" 0 'book
 book' \
       $B :for-each3 '//book[@year > 1950]/@id' --shell='echo ${..}'
+
+# The names of the children, also after a text, and the bytes that a variable cannot have.
+check "for-each3 with text and other names" 0 'r t1u5 1  5 TODO' \
+      -i '<!DOCTYPE r [<!ENTITY e "x">]><r k="7">t<a>1</a>u<b-c>5</b-c><!--c--><d>&e;</d></r>' \
+      :for-each3 '/r' --shell='echo ${..} $(echo "${.}" | sed s/TODO//) ${a} "${k}" ${b-c} $(echo "${.}" | grep -o TODO)'
 
 check "for-each3 needs --shell" 1 'xmq: for-each3 expects --shell=<command>' \
       $B :for-each3 '//book'

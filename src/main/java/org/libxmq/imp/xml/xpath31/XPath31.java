@@ -15,6 +15,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntPredicate;
 
+import org.libxmq.imp.Env;
+import org.libxmq.imp.JsonParser;
 import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
@@ -9215,13 +9217,13 @@ public final class XPath31
             }
             case FN_ENVIRONMENT_VARIABLE:
             {
-                String v = System.getenv(argStringOne(c, a, 0, f));
+                String v = Env.get(argStringOne(c, a, 0, f));
                 return v != null ? stringResult(v) : new Seq();
             }
             case FN_AVAILABLE_ENVIRONMENT_VARIABLES:
             {
                 Seq r = new Seq();
-                for (String name : System.getenv().keySet()) r.it.add(stringItem(STRING, name));
+                for (String name : Env.all().keySet()) r.it.add(stringItem(STRING, name));
                 // Sorted, the order of the environment means nothing.
                 r.it.sort((x, y) -> compareCodePoints(x.s, y.s));
                 return r;
@@ -9523,7 +9525,7 @@ public final class XPath31
     private static void initClock(Ctx c, Settings settings)
     {
         long now = settings.now != null ? settings.now : System.currentTimeMillis();
-        int tz = java.util.TimeZone.getDefault().getOffset(now) / 60000;
+        int tz = Env.timeZone().getOffset(now) / 60000;
         // Within the range of timezones.
         c.implicitTz = Math.abs(tz) <= 14 * 60 ? tz : 0;
         XPath31DateTime.fromTimeline(Math.floorDiv(now, 1000L), 0, true, c.implicitTz, c.now);
@@ -9624,9 +9626,106 @@ public final class XPath31
     // xp3_evaluate
     static Seq evaluate(String expr, XmlNode context, Settings settings)
     {
-        if (settings == null) settings = new Settings();
-        Expr e = compileWithVariables(expr, settings);
+        return evaluate(new Ctx(), expr, context, settings != null ? settings : new Settings());
+    }
+
+    /** Evaluate the expression as above and make the items of its result, a map or an array is an
+        element in the json mapping of xmq with maps_as_elements. */
+    // xp3_evaluate, xp3_make_result
+    static List<XPath31Query.Item> evaluateResult(String expr, XmlNode context, Settings settings, boolean mapsAsElements)
+    {
         Ctx c = new Ctx();
+        Seq s = evaluate(c, expr, context, settings);
+        c.depth = 0;
+        List<XPath31Query.Item> result = new ArrayList<>();
+        for (Item it : s.it)
+        {
+            XmlNode node = it.t == NODE ? it.n : null;
+            if (mapsAsElements && (it.t == MAP || it.t == ARRAY))
+            {
+                XmlDocument dom = XmlDomApi.domNew();
+                node = XmlDomApi.nodeNewElement(dom, "_", null);
+                XmlDomApi.nodeAppendChild(XmlDomApi.domDocument(dom), node);
+                resultJsonItem(c, dom, node, it);
+            }
+            result.add(new XPath31Query.Item(node, node == null ? resultString(it) : null, typeName(it.t)));
+        }
+        return result;
+    }
+
+    /** Fill the element e with the single item it in the json mapping of xmq (maps_as_elements). */
+    // xp3_result_json_item
+    private static void resultJsonItem(Ctx c, XmlDocument dom, XmlNode e, Item it)
+    {
+        if (it.t == MAP)
+        {
+            for (MapEntry entry : mapEntries(it.map()))
+            {
+                String key = toString(entry.key);
+                // Like the json reader: a key that is an NCName (but not _) names the element.
+                boolean plain = !key.equals("_") && isName(key, false, false);
+                XmlNode k = XmlDomApi.nodeNewElement(dom, plain ? key : "_", null);
+                if (!plain) XmlDomApi.nodeSetAttr(k, "_", null, key);
+                XmlDomApi.nodeAppendChild(e, k);
+                resultJsonValue(c, dom, k, entry.value);
+            }
+            return;
+        }
+        if (it.t == ARRAY)
+        {
+            XmlDomApi.nodeSetAttr(e, "A", null, "");
+            for (Seq member : it.members())
+            {
+                XmlNode m = XmlDomApi.nodeNewElement(dom, "_", null);
+                XmlDomApi.nodeAppendChild(e, m);
+                resultJsonValue(c, dom, m, member);
+            }
+            return;
+        }
+        if (isFunctionItem(it.t)) throw raise("SERE0021", "a function item has no json form in the result");
+        if (it.t == NODE && XmlDomApi.nodeKind(it.n) == XmlDomApi.ELEMENT)
+        {
+            XmlDomApi.nodeAppendChild(e, XmlDomApi.nodeCopy(dom, it.n, true));
+            return;
+        }
+        if (it.t == NODE && XmlDomApi.nodeKind(it.n) == XmlDomApi.DOCUMENT)
+        {
+            for (XmlNode k = XmlDomApi.nodeFirstChild(it.n); k != null; k = XmlDomApi.nodeNext(k))
+            {
+                XmlDomApi.nodeAppendChild(e, XmlDomApi.nodeCopy(dom, k, true));
+            }
+            return;
+        }
+        String text = it.t == NODE ? stringValue(it.n) : toString(it);
+        boolean number = JsonParser.is_number(text);
+        boolean literal = it.t == BOOLEAN || (isNumeric(it.t) && number);
+        if (!literal && (number || JsonParser.is_keyword(text))) XmlDomApi.nodeSetAttr(e, "S", null, "");
+        XmlDomApi.nodeAppendChild(e, XmlDomApi.nodeNewText(dom, text));
+    }
+
+    /** Fill the element e with the value v: null for the empty sequence, an array for several items. */
+    // xp3_result_json_value
+    private static void resultJsonValue(Ctx c, XmlDocument dom, XmlNode e, Seq v)
+    {
+        if (++c.depth > MAX_DEPTH) throw raise("XPDY0130", "the result nests too deeply");
+        if (v.n() == 0) XmlDomApi.nodeAppendChild(e, XmlDomApi.nodeNewText(dom, "null"));
+        else if (v.n() == 1) resultJsonItem(c, dom, e, v.get(0));
+        else
+        {
+            XmlDomApi.nodeSetAttr(e, "A", null, "");
+            for (Item it : v.it)
+            {
+                XmlNode m = XmlDomApi.nodeNewElement(dom, "_", null);
+                XmlDomApi.nodeAppendChild(e, m);
+                resultJsonItem(c, dom, m, it);
+            }
+        }
+        c.depth--;
+    }
+
+    private static Seq evaluate(Ctx c, String expr, XmlNode context, Settings settings)
+    {
+        Expr e = compileWithVariables(expr, settings);
         initClock(c, settings);
         c.settings = settings;
         c.randomSeed = settings.randomSeed;
