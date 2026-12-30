@@ -258,7 +258,7 @@ final class XmlInput
      * UTF-16 code unit.
      * @return The prepared UTF-8 bytes.
      */
-    static byte[] prepare(String source, byte[] raw, int[] info) throws XmlParseException
+    static byte[] prepare(String source, byte[] raw, int[] info, java.util.BitSet[] cr) throws XmlParseException
     {
         info[0] = -1;
         info[1] = 0;
@@ -309,12 +309,18 @@ final class XmlInput
         if (has_cr)
         {
             ByteArrayOutputStream out = new ByteArrayOutputStream(buf.length);
+            cr[0] = new java.util.BitSet();
+            cr[1] = new java.util.BitSet();
+            int line = 0;
             for (int k = 0; k < buf.length; k++)
             {
+                if (buf[k] == '\n') line++;
                 if (buf[k] == '\r')
                 {
                     out.write('\n');
-                    if (k + 1 < buf.length && buf[k + 1] == '\n') k++;
+                    boolean crlf = k + 1 < buf.length && buf[k + 1] == '\n';
+                    if (crlf) k++;
+                    cr[crlf ? 0 : 1].set(line++);
                 }
                 else
                 {

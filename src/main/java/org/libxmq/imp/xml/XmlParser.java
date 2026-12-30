@@ -127,9 +127,11 @@ public final class XmlParser
                                     java.util.function.Consumer<String> messages) throws XmlParseException
     {
         int[] info = new int[3];
-        byte[] u8 = XmlInput.prepare(source == null ? "noname.xml" : source, content, info);
+        java.util.BitSet[] cr = new java.util.BitSet[2];
+        byte[] u8 = XmlInput.prepare(source == null ? "noname.xml" : source, content, info, cr);
         XmlParser p = new XmlParser(new String(u8, java.nio.charset.StandardCharsets.UTF_8), u8, source, options);
         p.messages_ = messages;
+        p.cr_ = cr;
         if (info[0] >= 0)
         {
             p.has_bad_ = true;
@@ -138,6 +140,15 @@ public final class XmlParser
         }
         p.io_error_at_end_ = info[2] != 0;
         return p.parse_document();
+    }
+
+    /** The numbers of the \n, from 0, that were \r\n and those that were a lone \r, null for none (crmark in C). */
+    java.util.BitSet[] cr_ = new java.util.BitSet[2];
+
+    /** Whether the \n at pos was \r\n (kind 0) or a lone \r (kind 1). */
+    private boolean was_cr(int pos, int kind)
+    {
+        return cr_[kind] != null && pos < s.length() && s.charAt(pos) == '\n' && cr_[kind].get(line_at(pos) - 1);
     }
 
     /** Where the messages go, null for stderr. */
@@ -1459,22 +1470,55 @@ public final class XmlParser
         {
             return;
         }
-        // libxml2 hands character data over in chunks of 300 bytes.
-        int chunk_end = start;
-        int bytes = 0;
-        while (chunk_end < i && bytes < 300)
-        {
-            int cp = s.codePointAt(chunk_end);
-            bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
-            chunk_end += Character.charCount(cp);
-        }
-        characters(t, chunk_end);
+        characters(t, first_chunk_end(start, i));
         if (!all_blank && !space_.isEmpty() && space_.get(space_.size() - 1) == -1)
         {
             // Like libxml2, an element with non blank character data is mixed
             // content, after this no blanks are ignored in this element.
             space_.set(space_.size() - 1, -2);
         }
+    }
+
+    /**
+     * The end of the first chunk that libxml2 hands over of the character data from start to end.
+     * The fast path of xmlParseCharDataInternal reads all ascii up to a carriage return or another
+     * character, what begins with one of those is read in chunks of 300 bytes (xmlParseCharDataComplex).
+     */
+    private int first_chunk_end(int start, int end)
+    {
+        int in = start;
+        while (in < end)
+        {
+            char c = s.charAt(in);
+            if (c != '\t' && c != '\n' && (c < 0x20 || c >= 0x80)) break;
+            if (was_cr(in, 1)) break;
+            if (was_cr(in, 0))
+            {
+                // The \n of a \r\n starts the next chunk.
+                if (in > start) return in;
+                in++;
+                c = in < s.length() ? s.charAt(in) : 0;
+                if ((c < 0x20 || c >= 0x80) && c != '\t' && !(c == '\n' && !was_cr(in, 0) && !was_cr(in, 1)))
+                {
+                    in = start;
+                    break;
+                }
+                // A chunk also ends before the next \r.
+                while (in < end && !was_cr(in, 0) && !was_cr(in, 1) && (s.charAt(in) == '\t' || s.charAt(in) == '\n' ||
+                                                                      (s.charAt(in) >= 0x20 && s.charAt(in) < 0x80))) in++;
+                return in;
+            }
+            in++;
+        }
+        if (in > start) return in;
+        int bytes = 0;
+        while (in < end && bytes < 300)
+        {
+            int cp = s.codePointAt(in);
+            bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+            in += Character.charCount(cp);
+        }
+        return in;
     }
 
     /** Port of the libxml2 areBlanks heuristic, called when a run of blanks has been read. */
