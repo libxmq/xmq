@@ -415,6 +415,9 @@ public final class Xslt30
         XPath31.Host host;
         String patternError;       // A function that patterns must not call was found.
         boolean inPattern;
+        /** The code and message when the expression refers to an xsl:original that is not there, else null: it is
+            raised when the expression has been compiled. */
+        String[] originalError;
         String nameCode;           // The error of an invalid name, null for XTSE0020.
         Instr at;                  // The position of an error without a node.
         Local scope;

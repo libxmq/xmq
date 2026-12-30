@@ -737,7 +737,7 @@ test_xslt30j: release build/xmqj
 test_xslt30_host: release build/xmqj
 	@for x in $(TESTDIRS); do ./tests/test_xslt30_host.sh $${x}release $${x}release/test_output/xslt30_host || exit 1 ; done
 
-# The reading of XSLT 3.0 stylesheets, xmqj compared with xmq.
+# The compiler of XSLT 3.0 stylesheets, xmqj compared with xmq.
 test_xslt30_module: release build/xmqj
 	@for x in $(TESTDIRS); do ./tests/test_xslt30_module.sh $${x}release $${x}release/test_output/xslt30_module || exit 1 ; done
 

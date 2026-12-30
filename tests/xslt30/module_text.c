@@ -4,6 +4,7 @@
    ModuleText.java by tests/test_xslt30_module.sh.
 
      module_text LIST OUT
+     module_text --compile LIST OUT
 
    The lines of the list are
      T        the table of the elements and the functions of XSLT
@@ -17,12 +18,18 @@
    when it is not that of its parent. The values of the attributes are also read as names, value templates,
    versions, types and patterns.
 
+   With --compile the output is instead what the whole compiler makes of them: the error, or the packages, the
+   components with their instructions, attributes, expressions as syntax trees and variable slots, the merged
+   declarations, the aliases, and the modes with their rules. T and V are ignored.
+
    A line is the stylesheet, a key and the text, a long line ends with its length and a hash, and a declaration
    of another module than the principal one is only a hash. Set MODULE_TEXT_FULL to see all. */
 
 #define main xslt30_static_main
 #include"xslt30_static.c"
 #undef main
+// The syntax trees of the expressions.
+#include"../qt3/ast_text.c"
 
 #include<stdint.h>
 
@@ -222,8 +229,247 @@ static void write_exposes(const Xslt30Expose *e)
     for (; e; e = e->next) fprintf(out, " (%d {%s}%s#%ld rank %d visibility %d)", e->kind, e->uri, e->local, e->arity, e->rank, (int)e->visibility);
 }
 
+// The compiled form //////////////////////////////////////////////////////////////////////
+
+static bool compile_;
+
+static void write_expr(const Xslt30Stylesheet *s, const Xp3Expr *e)
+{
+    AstText b = { (char*)malloc(256), 0, 256 };
+    ast_add(&b, "slots%zu", e->num_slots);
+    if (e->ast) ast_node(s->ctx, &b, e->ast);
+    if (e->type) ast_seqtype(s->ctx, &b, e->type);
+    fprintf(out, " <");
+    write_text(b.s);
+    fprintf(out, ">");
+    free(b.s);
+}
+
+static void write_parts(const Xslt30Stylesheet *s, const Xslt30Part *parts, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+    {
+        fprintf(out, " part ");
+        if (parts[i].expr) write_expr(s, parts[i].expr);
+        else write_text(parts[i].text);
+    }
+}
+
+static int package_number(const Xslt30Stylesheet *s, const Xslt30Package *p)
+{
+    int n = 0;
+    for (const Xslt30Package *q = s->top; q && q != p; q = q->next) n++;
+    return p ? n : -1;
+}
+
+static void write_attrs(const Xslt30Stylesheet *s, const Xslt30Attr *a)
+{
+    for (; a; a = a->next)
+    {
+        fprintf(out, " @%s", a->name);
+        if (a->qname.local) write_name(a->qname);
+        fprintf(out, " kind %d word %d ", (int)a->kind, a->word);
+        write_text(a->parts ? NULL : a->text);
+        if (a->expr) write_expr(s, a->expr);
+        write_parts(s, a->parts, a->num_parts);
+        for (size_t i = 0; i < a->num_names; i++)
+        {
+            fprintf(out, " name ");
+            write_name(a->names[i]);
+            if (a->targets) fprintf(out, " %d", a->targets[i] ? (int)a->targets[i]->position : -1);
+        }
+    }
+}
+
+static int mode_number(const Xslt30Stylesheet *s, const Xslt30Mode *m)
+{
+    int n = 0;
+    for (const Xslt30Mode *q = s->modes; q && q != m; q = q->next) n++;
+    return m ? n : -1;
+}
+
+static void write_instr(const Xslt30Stylesheet *s, const Xslt30Instr *i, int depth)
+{
+    begin_line("i", number_++);
+    fprintf(out, "%d %d %s:%d ", depth, (int)i->op, i->uri, i->line);
+    write_name(i->name);
+    if (i->prefix) fprintf(out, " prefix %s", i->prefix);
+    write_attrs(s, i->attrs);
+    if (i->text)
+    {
+        fprintf(out, " text ");
+        write_text(i->text);
+    }
+    write_parts(s, i->parts, i->num_parts);
+    for (size_t n = 0; n < i->num_namespaces; n++) fprintf(out, " xmlns:%s=%s", i->namespaces[n].prefix, i->namespaces[n].uri);
+    fprintf(out, " slot %zu", i->slot);
+    if (i->target) fprintf(out, " target %d", (int)i->target->position);
+    if (i->mode) fprintf(out, " mode %d", mode_number(s, i->mode));
+    if (i->is_conditional) fprintf(out, " conditional");
+    if (i->is_tail) fprintf(out, " tail");
+    if (!i->parent || i->st != i->parent->st)
+    {
+        write_static(i->st);
+        fprintf(out, " %d", package_number(s, i->st->package));
+    }
+    end_line();
+    for (const Xslt30Instr *n = i->first; n; n = n->next) write_instr(s, n, depth + 1);
+}
+
+static void write_component(const Xslt30Stylesheet *s, const Xslt30Component *k)
+{
+    begin_line("k", (int)k->position);
+    fprintf(out, "%d ", (int)k->kind);
+    write_name(k->name);
+    fprintf(out, " arity %zu precedence %d-%d%s package %d visibility %d overrides %d original %d global %zu slots %zu function %zu", k->arity,
+            k->first_precedence, k->precedence, k->overridden ? " overridden" : "", package_number(s, k->package), (int)k->visibility,
+            package_number(s, k->overrides), k->original ? (int)k->original->position : -1, k->global, k->num_slots, k->function.id);
+    for (size_t i = 0; k->function.param_types && i < k->arity; i++)
+    {
+        if (k->function.param_types[i]) write_expr(s, k->function.param_types[i]);
+        else fprintf(out, " -");
+    }
+    if (k->function.result_type)
+    {
+        fprintf(out, " result");
+        write_expr(s, k->function.result_type);
+    }
+    if (k->value)
+    {
+        fprintf(out, " value");
+        write_value(s->ctx, k->value);
+    }
+    end_line();
+    const char *top = s->first->decl->uri;
+    if (!strcmp(k->decl->uri ? k->decl->uri : "", top ? top : "") || getenv("MODULE_TEXT_FULL"))
+    {
+        write_instr(s, k->decl, 0);
+        return;
+    }
+    // Another module is included by many stylesheets, so its declaration is one line with the hash of all.
+    char *text = NULL;
+    size_t size = 0;
+    FILE *f = file_out;
+    file_out = open_memstream(&text, &size);
+    int first = number_;
+    write_instr(s, k->decl, 0);
+    fclose(file_out);
+    file_out = f;
+    begin_line("h", first);
+    fprintf(out, "%d %zu:%016llx", number_ - first, size, (unsigned long long)hash(text, size));
+    end_line();
+    free(text);
+}
+
+static void write_modes(const Xslt30Stylesheet *s)
+{
+    for (const Xslt30Mode *m = s->modes; m; m = m->next)
+    {
+        int n = mode_number(s, m), decl = 0;
+        begin_line("mode", n);
+        write_name(m->name);
+        for (const Xslt30Merged *d = s->merged; d && d != m->decl; d = d->next) decl++;
+        fprintf(out, " package %d visibility %d base %d overrides %d decl %d rules", package_number(s, m->package), (int)m->visibility,
+                mode_number(s, m->base), package_number(s, m->overrides), m->decl ? decl : -1);
+        for (size_t i = 0; i < m->num_rules; i++)
+        {
+            const Xslt30Rule *r = &m->rules[i];
+            uint64_t priority;
+            memcpy(&priority, &r->priority, sizeof(priority));
+            fprintf(out, " %d:%zu+%zu %016llx", (int)r->component->position, r->alternative, r->num_alternatives, (unsigned long long)priority);
+        }
+        end_line();
+        // The index, looked up with the names of the patterns.
+        begin_line("index", n);
+        fprintf(out, "other");
+        for (size_t i = 0; i < m->index.num_other; i++) fprintf(out, " %zu", m->index.other[i]);
+        const char *last = NULL;
+        for (size_t i = 0; i < m->num_rules; i++)
+        {
+            const Xslt30Rule *r = &m->rules[i];
+            for (size_t a = r->alternative; a < r->alternative + r->num_alternatives; a++)
+            {
+                const char *name = xp3_pattern_name(r->pattern, a);
+                if (!name || (last && !strcmp(last, name))) continue;
+                last = name;
+                size_t num;
+                const size_t *rules = xml_xslt30_named_rules(m, name, &num);
+                fprintf(out, " %s", name);
+                for (size_t k = 0; k < num; k++) fprintf(out, " %zu", rules[k]);
+            }
+        }
+        end_line();
+    }
+}
+
+static void write_compiled(const Xslt30Stylesheet *s)
+{
+    int n = 0;
+    begin_line("s", -1);
+    write_name(s->default_mode);
+    fprintf(out, " package %d components %zu", s->is_package, s->num_components);
+    end_line();
+    for (const Xslt30Package *p = s->top; p; p = p->next)
+    {
+        begin_line("p", n++);
+        write_text(p->name);
+        fprintf(out, " user %d exposes", package_number(s, p->user));
+        write_exposes(p->exposes);
+        fprintf(out, " accepts");
+        write_exposes(p->accepts);
+        for (size_t i = 0; i < p->num_formats; i++)
+        {
+            const Xp3DecimalFormat *d = &p->formats[i].format;
+            fprintf(out, " format {%s}%s %x %x %x %x %x %x %x %x %x ", p->formats[i].uri ? p->formats[i].uri : "", p->formats[i].local ? p->formats[i].local : "-",
+                    d->decimal_separator, d->grouping_separator, d->exponent_separator, d->minus_sign, d->percent, d->per_mille, d->zero_digit, d->digit, d->pattern_separator);
+            write_text(d->infinity);
+            write_text(d->nan);
+        }
+        end_line();
+    }
+    number_ = 0;
+    for (const Xslt30Component *k = s->first; k; k = k->next) write_component(s, k);
+    n = 0;
+    for (const Xslt30Merged *m = s->merged; m; m = m->next)
+    {
+        begin_line("merged", n++);
+        fprintf(out, "%d ", (int)m->kind);
+        write_name(m->name);
+        fprintf(out, " package %d", package_number(s, m->package));
+        write_attrs(s, m->attrs);
+        end_line();
+    }
+    n = 0;
+    for (const Xslt30Alias *a = s->aliases; a; a = a->next)
+    {
+        begin_line("alias", n++);
+        fprintf(out, "%s -> %s prefix %s precedence %d package %d", a->from, a->to, a->prefix, a->precedence, package_number(s, a->package));
+        end_line();
+    }
+    write_modes(s);
+}
+
+static void compile_sheet(XmlDom *dom, const Xslt30Settings *settings)
+{
+    Xslt30Error error;
+    Xslt30Stylesheet *s = xml_xslt30_compile(dom, settings, &error);
+    if (s) write_compiled(s);
+    else
+    {
+        begin_line("e", -1);
+        write_the_error(&error);
+        end_line();
+    }
+    xml_xslt30_free(s);
+}
+
 static void do_sheet(XmlDom *dom, const Xslt30Settings *settings)
 {
+    if (compile_)
+    {
+        compile_sheet(dom, settings);
+        return;
+    }
     Xslt30Compiler *c = (Xslt30Compiler*)calloc(1, sizeof(Xslt30Compiler));
     Xslt30Error error;
     memset(&error, 0, sizeof(error));
@@ -502,6 +748,12 @@ static void do_versions(void)
 
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "--compile"))
+    {
+        compile_ = true;
+        argc--;
+        argv++;
+    }
     FILE *in = argc == 3 ? fopen(argv[1], "r") : NULL;
     file_out = in ? fopen(argv[2], "w") : NULL;
     if (!file_out)
@@ -517,8 +769,8 @@ int main(int argc, char **argv)
     {
         if (line[len-1] == '\n') line[len-1] = 0;
         char message[512] = "";
-        if (*line == 'T') do_tables();
-        if (*line == 'V') do_versions();
+        if (*line == 'T' && !compile_) do_tables();
+        if (*line == 'V' && !compile_) do_versions();
         if (*line == 'F') do_file(line + 2);
         if (*line == 'P' && num < 256)
         {

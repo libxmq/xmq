@@ -1,0 +1,873 @@
+# Stylesheets for tests/test_xslt30_module.sh, which compares the compiled form or the static error in C and in Java:
+# the values and names of attributes, the content of the elements, the scope of variables, what the names are bound
+# to, merged declarations, the rules of the modes and the visibility in packages. The format is that of static.txt,
+# but there is no expected value since C is the reference.
+
+# Values of attributes.
+case	nametest_1	-	xsl:strip-space(elements='f:a' xpath-default-namespace=http://e)
+case	nametest_2	-	xsl:strip-space(elements='*' xpath-default-namespace=http://e)
+case	nametest_3	-	xsl:strip-space(elements='*:b' xpath-default-namespace=http://e)
+case	nametest_4	-	xsl:strip-space(elements='f:*' xpath-default-namespace=http://e)
+case	nametest_5	-	xsl:strip-space(elements='Q{http://x}*' xpath-default-namespace=http://e)
+case	nametest_6	-	xsl:strip-space(elements='Q{}a' xpath-default-namespace=http://e)
+case	nametest_7	-	xsl:strip-space(elements='Q{}*' xpath-default-namespace=http://e)
+case	nametest_8	-	xsl:strip-space(elements='a f:* *:c' xpath-default-namespace=http://e)
+case	nametest_9	-	xsl:strip-space(elements='f:a*' xpath-default-namespace=http://e)
+case	nametest_10	-	xsl:strip-space(elements='zz:*' xpath-default-namespace=http://e)
+case	nametest_11	-	xsl:strip-space(elements='1' xpath-default-namespace=http://e)
+case	nametest_12	-	xsl:strip-space(elements='*:1' xpath-default-namespace=http://e)
+case	nametest_13	-	xsl:strip-space(elements='a:b:*' xpath-default-namespace=http://e)
+case	nametest_14	-	xsl:strip-space(elements='' xpath-default-namespace=http://e)
+case	version_1	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='1')
+case	version_2	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='1.2.3')
+case	version_3	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='1.')
+case	version_4	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='1.2-a')
+case	version_5	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='1-')
+case	version_6	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='1-1.x')
+case	version_7	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='1- ')
+case	version_8	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='a')
+case	version_9	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='')
+case	version_10	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform package-version='1-å')
+case	language_1	-	xsl:template(name=a){xsl:number(value=1 lang='sv') xsl:sort xsl:perform-sort(select=1){xsl:sort(lang='sv')}}
+case	language_2	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(lang='sv-SE')}}
+case	language_3	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(lang='sv-')}}
+case	language_4	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(lang='abcdefghi')}}
+case	language_5	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(lang='s1')}}
+case	language_6	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(lang='sv-1')}}
+case	language_7	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(lang='sv-SE-x12345678')}}
+case	language_8	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(lang='sv-123456789')}}
+case	language_9	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(lang='-')}}
+case	language_10	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(lang='')}}
+case	integers_1	-	xsl:template(name=a){xsl:number(value=1 start-at='1 -2 +3')}
+case	integers_2	-	xsl:template(name=a){xsl:number(value=1 start-at='')}
+case	integers_3	-	xsl:template(name=a){xsl:number(value=1 start-at='1.0')}
+case	integers_4	-	xsl:template(name=a){xsl:number(value=1 start-at='a')}
+case	integers_5	-	xsl:template(name=a){xsl:number(value=1 start-at='-')}
+case	integers_6	-	xsl:template(name=a){xsl:number(value=1 start-at=' 7 ')}
+case	mode_1	-	xsl:template(name=a){xsl:apply-templates(mode='#default' default-mode=d)}
+case	mode_2	-	xsl:template(name=a){xsl:apply-templates(mode='#unnamed' default-mode=d)}
+case	mode_3	-	xsl:template(name=a){xsl:apply-templates(mode='#all' default-mode=d)}
+case	mode_4	-	xsl:template(name=a){xsl:apply-templates(mode='#current' default-mode=d)}
+case	mode_5	-	xsl:template(name=a){xsl:apply-templates(mode='#none' default-mode=d)}
+case	mode_6	-	xsl:template(name=a){xsl:apply-templates(mode='f:m' default-mode=d)}
+case	mode_7	-	xsl:template(name=a){xsl:apply-templates(mode='zz:m' default-mode=d)}
+case	mode_8	-	xsl:template(name=a){xsl:apply-templates(mode='a b' default-mode=d)}
+case	mode_9	-	xsl:template(name=a){xsl:apply-templates(mode='' default-mode=d)}
+case	mode_10	-	xsl:template(name=a){xsl:apply-templates(mode='1' default-mode=d)}
+case	mode_11	-	xsl:template(name=a){xsl:apply-templates(mode=' m ' default-mode=d)}
+case	modes_1	-	xsl:template(match=a mode='#default #unnamed' default-mode=d)
+case	modes_2	-	xsl:template(match=a mode='#all' default-mode=d)
+case	modes_3	-	xsl:template(match=a mode='#all a' default-mode=d)
+case	modes_4	-	xsl:template(match=a mode='#current' default-mode=d)
+case	modes_5	-	xsl:template(match=a mode='a b' default-mode=d)
+case	modes_6	-	xsl:template(match=a mode='a a' default-mode=d)
+case	modes_7	-	xsl:template(match=a mode='a f:a Q{http://f}a' default-mode=d)
+case	modes_8	-	xsl:template(match=a mode='' default-mode=d)
+case	modes_9	-	xsl:template(match=a mode='#x' default-mode=d)
+case	modes_10	-	xsl:template(match=a mode='1' default-mode=d)
+case	modes_11	-	xsl:template(match=a mode='d #default' default-mode=d)
+case	modes_12	-	xsl:template(match=a mode='zz:a' default-mode=d)
+case	accumulators_1	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=x select=$value)} xsl:mode(use-accumulators='#all')
+case	accumulators_2	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=x select=$value)} xsl:mode(use-accumulators='#all a')
+case	accumulators_3	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=x select=$value)} xsl:mode(use-accumulators='a a')
+case	accumulators_4	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=x select=$value)} xsl:mode(use-accumulators='b')
+case	accumulators_5	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=x select=$value)} xsl:mode(use-accumulators='a')
+case	accumulators_6	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=x select=$value)} xsl:mode(use-accumulators='')
+case	accumulators_7	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=x select=$value)} xsl:mode(use-accumulators='1')
+case	accumulators_8	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=x select=$value)} xsl:mode(use-accumulators='zz:a')
+case	method_1	-	xsl:output(method='xml')
+case	method_2	-	xsl:output(method='html')
+case	method_3	-	xsl:output(method=' text ')
+case	method_4	-	xsl:output(method='json')
+case	method_5	-	xsl:output(method='adaptive')
+case	method_6	-	xsl:output(method='xhtml')
+case	method_7	-	xsl:output(method='foo')
+case	method_8	-	xsl:output(method='f:foo')
+case	method_9	-	xsl:output(method='zz:foo')
+case	method_10	-	xsl:output(method='Q{}a')
+case	method_11	-	xsl:output(method='Q{http://x}a')
+case	method_12	-	xsl:output(method='a:')
+case	method_13	-	xsl:output(method='1:2')
+case	method_14	-	xsl:output(method='')
+case	prefix_1	-	xsl:namespace-alias(stylesheet-prefix='f' result-prefix=e)
+case	prefix_2	-	xsl:namespace-alias(stylesheet-prefix='#default' result-prefix=e)
+case	prefix_3	-	xsl:namespace-alias(stylesheet-prefix='' result-prefix=e)
+case	prefix_4	-	xsl:namespace-alias(stylesheet-prefix='a:b' result-prefix=e)
+case	prefix_5	-	xsl:namespace-alias(stylesheet-prefix='zz' result-prefix=e)
+case	prefix_6	-	xsl:namespace-alias(stylesheet-prefix='xsl' result-prefix=e)
+case	priority_1	-	xsl:template(match='a|b' priority='1') xsl:template(match=c)
+case	priority_2	-	xsl:template(match='a|b' priority='-1.5') xsl:template(match=c)
+case	priority_3	-	xsl:template(match='a|b' priority='.5') xsl:template(match=c)
+case	priority_4	-	xsl:template(match='a|b' priority='5.') xsl:template(match=c)
+case	priority_5	-	xsl:template(match='a|b' priority='+3') xsl:template(match=c)
+case	priority_6	-	xsl:template(match='a|b' priority='1e3') xsl:template(match=c)
+case	priority_7	-	xsl:template(match='a|b' priority='') xsl:template(match=c)
+case	priority_8	-	xsl:template(match='a|b' priority='a') xsl:template(match=c)
+case	priority_9	-	xsl:template(match='a|b' priority='NaN') xsl:template(match=c)
+case	priority_10	-	xsl:template(match='a|b' priority=' 2 ') xsl:template(match=c)
+case	priority_11	-	xsl:template(match='a|b' priority='0.1000000000000000055511151231257827021181583404541015625') xsl:template(match=c)
+case	priority_12	-	xsl:template(match='a|b' priority='123456789012345678901234567890') xsl:template(match=c)
+case	char_1	-	xsl:decimal-format(decimal-separator='a') xsl:character-map(name=c){xsl:output-character(character='a' string=x)}
+case	char_2	-	xsl:decimal-format(decimal-separator='') xsl:character-map(name=c){xsl:output-character(character='' string=x)}
+case	char_3	-	xsl:decimal-format(decimal-separator='ab') xsl:character-map(name=c){xsl:output-character(character='ab' string=x)}
+case	char_4	-	xsl:decimal-format(decimal-separator='€') xsl:character-map(name=c){xsl:output-character(character='€' string=x)}
+case	char_5	-	xsl:decimal-format(decimal-separator='😀') xsl:character-map(name=c){xsl:output-character(character='😀' string=x)}
+case	char_6	-	xsl:decimal-format(decimal-separator=' ') xsl:character-map(name=c){xsl:output-character(character=' ' string=x)}
+case	char_7	-	xsl:decimal-format(decimal-separator='à') xsl:character-map(name=c){xsl:output-character(character='à' string=x)}
+case	bool_1	-	xsl:output(indent='yes')
+case	bool_omit_1	-	xsl:output(standalone='yes')
+case	bool_maybe_1	-	xsl:function(name=f:a new-each-time='yes')
+case	bool_2	-	xsl:output(indent='no')
+case	bool_omit_2	-	xsl:output(standalone='no')
+case	bool_maybe_2	-	xsl:function(name=f:a new-each-time='no')
+case	bool_3	-	xsl:output(indent='true')
+case	bool_omit_3	-	xsl:output(standalone='true')
+case	bool_maybe_3	-	xsl:function(name=f:a new-each-time='true')
+case	bool_4	-	xsl:output(indent='0')
+case	bool_omit_4	-	xsl:output(standalone='0')
+case	bool_maybe_4	-	xsl:function(name=f:a new-each-time='0')
+case	bool_5	-	xsl:output(indent=' 1 ')
+case	bool_omit_5	-	xsl:output(standalone=' 1 ')
+case	bool_maybe_5	-	xsl:function(name=f:a new-each-time=' 1 ')
+case	bool_6	-	xsl:output(indent='maybe')
+case	bool_omit_6	-	xsl:output(standalone='maybe')
+case	bool_maybe_6	-	xsl:function(name=f:a new-each-time='maybe')
+case	bool_7	-	xsl:output(indent='omit')
+case	bool_omit_7	-	xsl:output(standalone='omit')
+case	bool_maybe_7	-	xsl:function(name=f:a new-each-time='omit')
+case	bool_8	-	xsl:output(indent='')
+case	bool_omit_8	-	xsl:output(standalone='')
+case	bool_maybe_8	-	xsl:function(name=f:a new-each-time='')
+case	bool_9	-	xsl:output(indent='YES')
+case	bool_omit_9	-	xsl:output(standalone='YES')
+case	bool_maybe_9	-	xsl:function(name=f:a new-each-time='YES')
+case	typed_1	-	xsl:mode(typed='yes')
+case	typed_2	-	xsl:mode(typed='no')
+case	typed_3	-	xsl:mode(typed='strict')
+case	typed_4	-	xsl:mode(typed='lax')
+case	typed_5	-	xsl:mode(typed='unspecified')
+case	typed_6	-	xsl:mode(typed='x')
+case	validation_1	-	xsl:template(name=a){xsl:copy(validation='strip') b(xsl:validation='strip')}
+case	validation_2	-	xsl:template(name=a){xsl:copy(validation='preserve') b(xsl:validation='preserve')}
+case	validation_3	-	xsl:template(name=a){xsl:copy(validation='lax') b(xsl:validation='lax')}
+case	validation_4	-	xsl:template(name=a){xsl:copy(validation='strict') b(xsl:validation='strict')}
+case	validation_5	-	xsl:template(name=a){xsl:copy(validation='x') b(xsl:validation='x')}
+case	validation_6	-	xsl:template(name=a){xsl:copy(validation='') b(xsl:validation='')}
+case	validation_and_type_1	-	xsl:template(name=a){xsl:element(name=a type=xs:string validation=lax)}
+case	validation_and_type_2	-	xsl:template(name=a){b(xsl:type=xs:string xsl:validation=lax)}
+case	schema_type_1	-	xsl:template(name=a){xsl:element(name=a type=xs:string)}
+case	schema_type_2	-	xsl:template(name=a){b(xsl:type=xs:string)}
+case	schema_type_3	-	xsl:template(name=a){b(xsl:type='1')}
+case	token_1	-	xsl:output(encoding='a') xsl:output(name=o doctype-public='a' version='a')
+case	token_2	-	xsl:output(encoding='a b') xsl:output(name=o doctype-public='a b' version='a b')
+case	token_3	-	xsl:output(encoding='') xsl:output(name=o doctype-public='' version='')
+case	token_4	-	xsl:output(encoding='a	b') xsl:output(name=o doctype-public='a	b' version='a	b')
+case	ncname_1	-	xsl:template(name=a){xsl:source-document(href=a){} xsl:merge{xsl:merge-source(name='a' select=1){xsl:merge-key} xsl:merge-action}}
+case	ncname_2	-	xsl:template(name=a){xsl:source-document(href=a){} xsl:merge{xsl:merge-source(name='a:b' select=1){xsl:merge-key} xsl:merge-action}}
+case	ncname_3	-	xsl:template(name=a){xsl:source-document(href=a){} xsl:merge{xsl:merge-source(name='Q{a}b' select=1){xsl:merge-key} xsl:merge-action}}
+case	ncname_4	-	xsl:template(name=a){xsl:source-document(href=a){} xsl:merge{xsl:merge-source(name='1' select=1){xsl:merge-key} xsl:merge-action}}
+case	ncname_5	-	xsl:template(name=a){xsl:source-document(href=a){} xsl:merge{xsl:merge-source(name='' select=1){xsl:merge-key} xsl:merge-action}}
+case	itemtype_1	-	xsl:global-context-item(as='xs:string')
+case	type_1	-	xsl:variable(name=a as='xs:string' select=1)
+case	itemtype_2	-	xsl:global-context-item(as='xs:string?')
+case	type_2	-	xsl:variable(name=a as='xs:string?' select=1)
+case	itemtype_3	-	xsl:global-context-item(as='item()*')
+case	type_3	-	xsl:variable(name=a as='item()*' select=1)
+case	itemtype_4	-	xsl:global-context-item(as='x+y')
+case	type_4	-	xsl:variable(name=a as='x+y' select=1)
+case	itemtype_5	-	xsl:global-context-item(as='')
+case	type_5	-	xsl:variable(name=a as='' select=1)
+case	itemtype_6	-	xsl:global-context-item(as='map(*)')
+case	type_6	-	xsl:variable(name=a as='map(*)' select=1)
+case	visibility_1	-	xsl:variable(name=a visibility='public')
+case	visibility_f_1	-	xsl:function(name=f:a visibility='public')
+case	visibility_2	-	xsl:variable(name=a visibility='private')
+case	visibility_f_2	-	xsl:function(name=f:a visibility='private')
+case	visibility_3	-	xsl:variable(name=a visibility='final')
+case	visibility_f_3	-	xsl:function(name=f:a visibility='final')
+case	visibility_4	-	xsl:variable(name=a visibility='abstract')
+case	visibility_f_4	-	xsl:function(name=f:a visibility='abstract')
+case	visibility_5	-	xsl:variable(name=a visibility='x')
+case	visibility_f_5	-	xsl:function(name=f:a visibility='x')
+case	visibility_6	-	xsl:variable(name=a visibility='')
+case	visibility_f_6	-	xsl:function(name=f:a visibility='')
+case	long_value_1	-	xsl:output(indent=åååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååå)
+case	long_words_1	-	xsl:mode(on-no-match=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)
+case	uri_1	-	xsl:output(parameter-document='http://[x' xml:base=http://b/c)
+case	uri_2	-	xsl:output(parameter-document='a b' xml:base=http://b/c)
+case	uri_3	-	xsl:output(parameter-document='x.xml' xml:base=http://b/c)
+case	uri_4	-	xsl:output(parameter-document='' xml:base=http://b/c)
+case	names_default_1	-	xsl:output(cdata-section-elements='a f:b Q{}c #default' suppress-indentation='x Q{http://q}y' xmlns=http://d)
+case	names_default_2	-	xsl:output(cdata-section-elements='a a zz:b')
+case	qname_empty_1	-	xsl:template(name='')
+case	qname_empty_2	-	xsl:template(name='a b')
+case	qname_empty_3	-	xsl:key(name='1' match=a use=b)
+case	template_name_1	-	xsl:template(name=a){xsl:element(name='1 a') xsl:element(name='{1}a') xsl:attribute(name='') xsl:namespace(name='{(: c :)}'){x} xsl:element(name='a{{b' namespace='{1}')}
+case	xsl_names_1	-	xsl:template(name=a){b(xsl:use-attribute-sets='1')}
+case	xsl_names_2	-	xsl:template(name=a){b(xsl:use-attribute-sets=q)}
+case	xsl_names_3	-	xsl:template(name=a){b(xsl:nothing=1)}
+case	xsl_names_4	-	xsl:template(name=a){b(xsl:nothing=1 xsl:version=4.0)}
+
+# Attributes that are not there or must be there.
+case	attributes_1	-	xsl:template(name=a){xsl:if}
+case	attributes_2	-	xsl:template(name=a){xsl:if(test=1 x=2)}
+case	attributes_3	-	xsl:template(name=a){xsl:if(test=1 xsl:x=2)}
+case	attributes_4	-	xsl:template(name=a){xsl:if(test=1 f:x=2)}
+case	attributes_5	-	xsl:template(name=a){xsl:if(test=1 x=2 version=4.0)}
+case	attributes_6	-	xsl:template(name=a){xsl:if(test='')}
+case	attributes_7	-	xsl:template(name=a){xsl:for-each}
+case	attributes_8	-	xsl:template(name=a){xsl:call-template}
+case	attributes_9	-	xsl:template(name=a){xsl:element}
+case	attributes_10	-	xsl:template(name=a){xsl:evaluate}
+case	attributes_11	-	xsl:template(name=a){xsl:map-entry}
+case	attributes_12	-	xsl:template(name=a){xsl:copy-of}
+case	attributes_13	-	xsl:template(name=a){xsl:iterate}
+case	attributes_14	-	xsl:template(name=a){xsl:sequence(select='1 +')}
+case	attributes_15	-	xsl:template(name=a){xsl:sequence(select='$zz')}
+case	attributes_16	-	xsl:template(name=a){xsl:sequence(select='f:zz()')}
+
+# Content.
+case	content_1	-	xsl:template(name=a){xsl:apply-imports{b}}
+case	content_2	-	xsl:template(name=a){xsl:next-match{'x'}}
+case	content_3	-	xsl:template(name=a){xsl:copy-of(select=1){b}}
+case	content_4	-	xsl:template(name=a){xsl:text{b}}
+case	content_5	-	xsl:template(name=a){xsl:choose}
+case	content_6	-	xsl:template(name=a){xsl:choose{xsl:otherwise}}
+case	content_7	-	xsl:template(name=a){xsl:choose{xsl:when(test=1) xsl:otherwise xsl:otherwise}}
+case	content_8	-	xsl:template(name=a){xsl:choose{b}}
+case	content_9	-	xsl:template(name=a){xsl:choose{'x'}}
+case	content_10	-	xsl:template(name=a){xsl:param(name=x)}
+case	content_11	-	xsl:template(name=a){xsl:template(name=x)}
+case	content_12	-	xsl:template(name=a){xsl:nothing}
+case	content_13	-	xsl:template(name=a){xsl:include(href=x)}
+case	content_14	-	xsl:template(name=a){xsl:import(href=x)}
+case	content_15	-	xsl:template(name=a){b{xsl:when(test=1)}}
+case	content_16	-	xsl:template(name=a){b{xsl:param(name=x)}}
+case	content_17	-	xsl:template(name=a){b{xsl:nothing}}
+case	content_18	-	xsl:template(name=a){xsl:when(test=1)}
+case	content_19	-	xsl:template(name=a){xsl:nothing(version=4.0)}
+case	content_20	-	xsl:template(name=a){xsl:nothing(version=4.0){xsl:fallback{b}}}
+case	content_21	-	xsl:template(name=a){xsl:nothing{xsl:fallback{b} c}}
+case	content_22	-	xsl:template(name=a){xsl:for-each(select=1){b xsl:sort}}
+case	content_23	-	xsl:template(name=a){xsl:for-each(select=1){xsl:sort b xsl:sort}}
+case	content_24	-	xsl:template(name=a){xsl:analyze-string(select=1 regex=a)}
+case	content_25	-	xsl:template(name=a){xsl:analyze-string(select=1 regex=a){xsl:fallback}}
+case	content_26	-	xsl:template(name=a){xsl:analyze-string(select=1 regex=a){xsl:non-matching-substring xsl:matching-substring}}
+case	content_27	-	xsl:template(name=a){xsl:analyze-string(select=1 regex=a){xsl:non-matching-substring}}
+case	content_28	-	xsl:template(name=a){xsl:try{b}}
+case	content_29	-	xsl:template(name=a){xsl:try{xsl:catch}}
+case	content_30	-	xsl:template(name=a){xsl:try{b xsl:catch(errors='*:a *') xsl:catch xsl:fallback}}
+case	content_31	-	xsl:template(name=a){xsl:try{xsl:catch b}}
+case	content_32	-	xsl:template(name=a){xsl:merge}
+case	content_33	-	xsl:template(name=a){xsl:merge{xsl:merge-action}}
+case	content_34	-	xsl:template(name=a){xsl:merge{xsl:merge-source(select=1){xsl:merge-key}}}
+case	content_35	-	xsl:template(name=a){xsl:fork{xsl:sequence xsl:sequence}}
+case	content_36	-	xsl:template(name=a){xsl:fork{xsl:for-each-group(select=1 group-by=1)}}
+case	content_37	-	xsl:template(name=a){xsl:fork{xsl:for-each-group(select=1 group-by=1) xsl:sequence}}
+case	content_38	-	xsl:template(name=a){xsl:fork{xsl:for-each-group(select=1 group-by=1) xsl:for-each-group(select=1 group-by=1)}}
+case	content_39	-	xsl:template(name=a){xsl:fork{b}}
+case	content_40	-	xsl:template(name=a){xsl:map{b}}
+case	content_41	-	xsl:template(name=a){xsl:where-populated{b}}
+case	content_42	-	xsl:template(name=a){b{c{xsl:sort}}}
+case	content_top_1	-	xsl:key(name=a match=b)
+case	content_top_2	-	xsl:key(name=a match=b use=1){c}
+case	content_top_3	-	xsl:key(name=a match=b){c}
+case	content_top_4	-	xsl:function(name=f:a){b xsl:param(name=x)}
+case	content_top_5	-	xsl:output{b}
+case	content_top_6	-	xsl:attribute-set(name=a){b}
+case	content_top_7	-	xsl:attribute-set(name=a){xsl:attribute(name=b select=1)}
+case	content_top_8	-	xsl:character-map(name=a){xsl:nothing}
+case	content_top_9	-	xsl:when(test=1)
+case	content_top_10	-	xsl:nothing
+case	content_top_11	-	xsl:nothing(version=4.0)
+case	content_top_12	-	xsl:if(test=1)
+case	content_top_13	-	xsl:expose(component=template names=a visibility=public)
+case	content_top_14	-	xsl:accumulator(name=a initial-value=1)
+case	content_top_15	-	=xsl:stylesheet(xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	content_top_16	-	=xsl:transform(version=3.0 id=a input-type-annotations=x xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	content_top_17	-	=xsl:stylesheet(version=3.0 q=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	content_top_18	-	=a(xsl:version=3.0 b='{1}' xmlns:xsl=http://www.w3.org/1999/XSL/Transform){'{1}' c(xsl:expand-text=yes){'{1}x{2}'}}
+
+# An expression and a content.
+case	select_1	-	xsl:template(name=a){xsl:variable(name=x select=1){b}}
+case	select_2	-	xsl:template(name=a){xsl:variable(name=x select=1)}
+case	select_3	-	xsl:template(name=a){xsl:variable(name=x ){b}}
+case	select_4	-	xsl:template(name=a){xsl:variable(name=x )}
+case	select_5	-	xsl:template(name=a){xsl:variable(name=x select=1){xsl:fallback}}
+case	select_6	-	xsl:template(name=a){xsl:call-template(name=a){xsl:with-param(name=x select=1){b}}}
+case	select_7	-	xsl:template(name=a){xsl:call-template(name=a){xsl:with-param(name=x select=1)}}
+case	select_8	-	xsl:template(name=a){xsl:call-template(name=a){xsl:with-param(name=x ){b}}}
+case	select_9	-	xsl:template(name=a){xsl:call-template(name=a){xsl:with-param(name=x )}}
+case	select_10	-	xsl:template(name=a){xsl:call-template(name=a){xsl:with-param(name=x select=1){xsl:fallback}}}
+case	select_11	-	xsl:template(name=a){xsl:attribute(name=x select=1){b}}
+case	select_12	-	xsl:template(name=a){xsl:attribute(name=x select=1)}
+case	select_13	-	xsl:template(name=a){xsl:attribute(name=x ){b}}
+case	select_14	-	xsl:template(name=a){xsl:attribute(name=x )}
+case	select_15	-	xsl:template(name=a){xsl:attribute(name=x select=1){xsl:fallback}}
+case	select_16	-	xsl:template(name=a){xsl:value-of( select=1){b}}
+case	select_17	-	xsl:template(name=a){xsl:value-of( select=1)}
+case	select_18	-	xsl:template(name=a){xsl:value-of{b}}
+case	select_19	-	xsl:template(name=a){xsl:value-of}
+case	select_20	-	xsl:template(name=a){xsl:value-of( select=1){xsl:fallback}}
+case	select_21	-	xsl:template(name=a){xsl:processing-instruction(name=x select=1){b}}
+case	select_22	-	xsl:template(name=a){xsl:processing-instruction(name=x select=1)}
+case	select_23	-	xsl:template(name=a){xsl:processing-instruction(name=x ){b}}
+case	select_24	-	xsl:template(name=a){xsl:processing-instruction(name=x )}
+case	select_25	-	xsl:template(name=a){xsl:processing-instruction(name=x select=1){xsl:fallback}}
+case	select_26	-	xsl:template(name=a){xsl:namespace(name=x select=1){b}}
+case	select_27	-	xsl:template(name=a){xsl:namespace(name=x select=1)}
+case	select_28	-	xsl:template(name=a){xsl:namespace(name=x ){b}}
+case	select_29	-	xsl:template(name=a){xsl:namespace(name=x )}
+case	select_30	-	xsl:template(name=a){xsl:namespace(name=x select=1){xsl:fallback}}
+case	select_31	-	xsl:template(name=a){xsl:comment( select=1){b}}
+case	select_32	-	xsl:template(name=a){xsl:comment( select=1)}
+case	select_33	-	xsl:template(name=a){xsl:comment{b}}
+case	select_34	-	xsl:template(name=a){xsl:comment}
+case	select_35	-	xsl:template(name=a){xsl:comment( select=1){xsl:fallback}}
+case	select_36	-	xsl:template(name=a){xsl:sequence( select=1){b}}
+case	select_37	-	xsl:template(name=a){xsl:sequence( select=1)}
+case	select_38	-	xsl:template(name=a){xsl:sequence{b}}
+case	select_39	-	xsl:template(name=a){xsl:sequence}
+case	select_40	-	xsl:template(name=a){xsl:sequence( select=1){xsl:fallback}}
+case	select_41	-	xsl:template(name=a){xsl:on-empty( select=1){b}}
+case	select_42	-	xsl:template(name=a){xsl:on-empty( select=1)}
+case	select_43	-	xsl:template(name=a){xsl:on-empty{b}}
+case	select_44	-	xsl:template(name=a){xsl:on-empty}
+case	select_45	-	xsl:template(name=a){xsl:on-empty( select=1){xsl:fallback}}
+case	select_46	-	xsl:template(name=a){xsl:on-non-empty( select=1){b}}
+case	select_47	-	xsl:template(name=a){xsl:on-non-empty( select=1)}
+case	select_48	-	xsl:template(name=a){xsl:on-non-empty{b}}
+case	select_49	-	xsl:template(name=a){xsl:on-non-empty}
+case	select_50	-	xsl:template(name=a){xsl:on-non-empty( select=1){xsl:fallback}}
+case	select_51	-	xsl:template(name=a){xsl:map-entry(key=1 select=1){b}}
+case	select_52	-	xsl:template(name=a){xsl:map-entry(key=1 select=1)}
+case	select_53	-	xsl:template(name=a){xsl:map-entry(key=1 ){b}}
+case	select_54	-	xsl:template(name=a){xsl:map-entry(key=1 )}
+case	select_55	-	xsl:template(name=a){xsl:map-entry(key=1 select=1){xsl:fallback}}
+case	select_56	-	xsl:template(name=a){xsl:perform-sort( select=1){b}}
+case	select_57	-	xsl:template(name=a){xsl:perform-sort( select=1)}
+case	select_58	-	xsl:template(name=a){xsl:perform-sort{b}}
+case	select_59	-	xsl:template(name=a){xsl:perform-sort}
+case	select_60	-	xsl:template(name=a){xsl:perform-sort( select=1){xsl:fallback}}
+case	select_61	-	xsl:template(name=a){xsl:try( select=1){b}}
+case	select_62	-	xsl:template(name=a){xsl:try( select=1)}
+case	select_63	-	xsl:template(name=a){xsl:try{b}}
+case	select_64	-	xsl:template(name=a){xsl:try}
+case	select_65	-	xsl:template(name=a){xsl:try( select=1){xsl:fallback}}
+case	select_66	-	xsl:template(name=a){xsl:message( select=1){b}}
+case	select_67	-	xsl:template(name=a){xsl:message( select=1)}
+case	select_68	-	xsl:template(name=a){xsl:message{b}}
+case	select_69	-	xsl:template(name=a){xsl:message}
+case	select_70	-	xsl:template(name=a){xsl:message( select=1){xsl:fallback}}
+case	select_71	-	xsl:template(name=a){xsl:document( select=1){b}}
+case	select_72	-	xsl:template(name=a){xsl:document( select=1)}
+case	select_73	-	xsl:template(name=a){xsl:document{b}}
+case	select_74	-	xsl:template(name=a){xsl:document}
+case	select_75	-	xsl:template(name=a){xsl:document( select=1){xsl:fallback}}
+case	select_more_1	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort(select=1){b}}}
+case	select_more_2	-	xsl:template(name=a){xsl:perform-sort(select=1){xsl:sort{b}}}
+case	select_more_3	-	xsl:template(name=a){xsl:iterate(select=1){xsl:on-completion(select=1){b}}}
+case	select_more_4	-	xsl:template(name=a){xsl:iterate(select=1){xsl:break(select=1){b}}}
+case	select_more_5	-	xsl:template(name=a){xsl:try(select=1){xsl:catch(select=1){b}}}
+case	select_more_6	-	xsl:template(name=a){xsl:merge{xsl:merge-source(select=1){xsl:merge-key(select=1){b}} xsl:merge-action}}
+case	select_more_7	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=b select=1){c}}
+
+# Variables, their slots and their scope.
+case	scope_1	-	xsl:template(name=a){xsl:variable(name=x select=1) b{xsl:variable(name=y select=$x) xsl:variable(name=x select=$y) c(d='{$x}{$y}')} xsl:sequence(select=$x) xsl:sequence(select=$y)}
+case	scope_2	-	xsl:template(name=a){xsl:variable(name=x select=1) b{xsl:variable(name=y select=$x) xsl:variable(name=x select=$y) c(d='{$x}{$y}')} xsl:sequence(select=$x)}
+case	scope_3	-	xsl:template(name=a){xsl:variable(name=x select=$x)}
+case	scope_4	-	xsl:variable(name=x select=$x)
+case	scope_5	-	xsl:variable(name=x select=$y) xsl:variable(name=y){xsl:variable(name=y select=1) xsl:sequence(select=$y)}
+case	scope_6	-	xsl:template(name=a){xsl:try{xsl:variable(name=x select=1) xsl:sequence(select=$x) xsl:catch(select=$x)}}
+case	scope_7	-	xsl:template(name=a){xsl:variable(name=x select=0) xsl:try{xsl:variable(name=x select=1) xsl:sequence(select=$x) xsl:catch{xsl:sequence(select='$x, $e:code, $e:value' xmlns:e=http://www.w3.org/2005/xqt-errors) xsl:catch}}}
+case	scope_8	-	xsl:template(name=a){xsl:try{b xsl:catch(errors=a){xsl:sequence(select=$e:description xmlns:e=http://www.w3.org/2005/xqt-errors)} xsl:catch{xsl:variable(name=z select=2) xsl:sequence(select='$z, $e:column-number' xmlns:e=http://www.w3.org/2005/xqt-errors)}}}
+case	scope_9	-	xsl:template(name=a){xsl:sequence(select=$e:code xmlns:e=http://www.w3.org/2005/xqt-errors)}
+case	scope_10	-	xsl:accumulator(name=a initial-value=$value){xsl:accumulator-rule(match=b select=1)}
+case	scope_11	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match='b[$value]' select=1)}
+case	scope_12	-	xsl:variable(name=value select=1) xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match='b[$value]' select=$value) xsl:accumulator-rule(match=c phase=end){xsl:variable(name=q select=$value) xsl:sequence(select=$q)}}
+case	scope_13	-	xsl:template(match='a[$x]'){xsl:param(name=x) xsl:param(name=y select=$x)} xsl:param(name=x)
+case	scope_14	-	xsl:function(name=f:a){xsl:param(name=x) xsl:param(name=y) xsl:sequence(select='for $x in $y return f:a($x, $y)')}
+case	scope_15	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=x select=1) xsl:on-completion(select=$x) xsl:next-iteration{xsl:with-param(name=x select='$x + 1')}}}
+case	variable_1	-	xsl:template(name=a){xsl:variable(name=x static=yes select=1)}
+case	variable_2	-	xsl:template(name=a){xsl:variable(name=x static=no select=1)}
+case	variable_3	-	xsl:template(name=a){xsl:variable(name=x visibility=private)}
+case	variable_4	-	xsl:template(name=a){xsl:variable(name=xsl:x)}
+case	variable_5	-	xsl:template(name=a){xsl:variable(name=xs:x)}
+case	variable_6	-	xsl:template(name=a){xsl:variable}
+case	variable_7	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=x required=yes)}}
+case	variable_8	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=x as=xs:string)}}
+case	variable_9	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=x as=xs:string?) xsl:param(name=x)}}
+case	variable_10	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=x tunnel=yes)}}
+case	variable_top_1	-	xsl:param(name=x visibility=public)
+case	variable_top_2	-	xsl:param(name=x tunnel=yes)
+case	variable_top_3	-	xsl:param(name=x required=yes select=1)
+case	variable_top_4	-	xsl:param(name=x required=yes)
+case	variable_top_5	-	xsl:variable(name=x visibility=abstract select=1)
+case	variable_top_6	-	xsl:variable
+case	variable_top_7	-	xsl:param
+case	variable_top_8	-	xsl:function
+case	variable_top_9	-	xsl:template(name=xsl:initial-template)
+case	variable_top_10	-	xsl:template(name=xsl:x)
+case	variable_top_11	-	xsl:variable(name=x) xsl:param(name=x)
+case	variable_top_12	-	xsl:param(name=x) xsl:template(name=x)
+case	variable_function_1	-	xsl:function(name=f:a){xsl:param(name=x select=1)}
+case	variable_function_2	-	xsl:function(name=f:a){xsl:param(name=x){b}}
+case	variable_function_3	-	xsl:function(name=f:a){xsl:param(name=x required=no)}
+case	variable_function_4	-	xsl:function(name=f:a){xsl:param(name=x required=yes)}
+case	variable_function_5	-	xsl:function(name=f:a){xsl:param(name=x tunnel=yes)}
+case	variable_function_6	-	xsl:function(name=f:a){xsl:param(name=x) xsl:param(name=x)}
+case	variable_function_7	-	xsl:function(name=f:a){xsl:param(name=x) xsl:param(name=f:x)}
+case	siblings_1	-	xsl:template(name=a){xsl:call-template(name=a){xsl:with-param(name=x) xsl:with-param(name=x)}}
+case	siblings_2	-	xsl:template(name=a){xsl:param(name=x) xsl:param(name=x tunnel=yes)}
+
+# The rules of single instructions.
+case	element_1	-	xsl:template
+case	element_2	-	xsl:template(name=a mode=b)
+case	element_3	-	xsl:template(name=a priority=1)
+case	element_4	-	xsl:template(match=a visibility=public)
+case	element_5	-	xsl:template(match=a){xsl:context-item(use=absent)}
+case	element_6	-	xsl:template(name=a){xsl:context-item(use=absent)}
+case	element_7	-	xsl:template(name=a){xsl:context-item(use=absent as='item()')}
+case	element_8	-	xsl:template(name=a){xsl:context-item(use=required as='element()')}
+case	element_9	-	xsl:global-context-item(use=absent as='item()')
+case	element_10	-	xsl:global-context-item xsl:global-context-item
+case	element_11	-	xsl:function(name=a)
+case	element_12	-	xsl:function(name=f:a override=yes override-extension-function=no)
+case	element_13	-	xsl:function(name=f:a override=yes override-extension-function=1)
+case	element_14	-	xsl:function(name=f:a streamability=absorbing)
+case	element_15	-	xsl:function(name=f:a streamability=unclassified)
+case	element_16	-	xsl:function(name=f:a streamability=x){xsl:param(name=x)}
+case	element_17	-	xsl:function(name=f:a streamability=f:x){xsl:param(name=x)}
+case	element_18	-	xsl:function(name=f:a streamability=filter){xsl:param(name=x)}
+case	element_19	-	xsl:mode(visibility=public)
+case	element_20	-	xsl:mode(visibility=private)
+case	element_21	-	xsl:mode(name=a visibility=abstract)
+case	element_22	-	xsl:mode(name=a visibility=final)
+case	element_23	-	xsl:decimal-format(zero-digit=1)
+case	element_24	-	xsl:decimal-format(zero-digit=٠)
+case	element_25	-	xsl:decimal-format(zero-digit=𝟘)
+case	element_26	-	xsl:key(name=a match=a use=1 collation=http://nothing)
+case	element_27	-	xsl:key(name=a match=a use=1 collation='')
+case	element_28	-	xsl:key(name=a match=a use=1 collation='/2005/xpath-functions/collation/codepoint' xml:base=http://www.w3.org/x)
+case	element_29	-	xsl:import-schema
+case	element_30	-	xsl:import-schema{b}
+case	element_in_1	-	xsl:template(name=a){xsl:number(value=1 select=1)}
+case	element_in_2	-	xsl:template(name=a){xsl:number(value=1 level=any)}
+case	element_in_3	-	xsl:template(name=a){xsl:number(value=1 count=a)}
+case	element_in_4	-	xsl:template(name=a){xsl:number(count='a|b' from=c level=multiple)}
+case	element_in_5	-	xsl:template(name=a){xsl:for-each(select=1){xsl:sort xsl:sort(stable=yes)}}
+case	element_in_6	-	xsl:template(name=a){xsl:for-each(select=1){xsl:sort(stable=yes) xsl:sort}}
+case	element_in_7	-	xsl:template(name=a){xsl:for-each-group(select=1)}
+case	element_in_8	-	xsl:template(name=a){xsl:for-each-group(select=1 group-by=1 group-adjacent=1)}
+case	element_in_9	-	xsl:template(name=a){xsl:for-each-group(select=1 group-starting-with=a collation=x)}
+case	element_in_10	-	xsl:template(name=a){xsl:for-each-group(select=1 group-ending-with=a composite=yes)}
+case	element_in_11	-	xsl:template(name=a){xsl:for-each-group(select=1 group-ending-with=a){xsl:sort b}}
+case	element_in_12	-	xsl:template(name=a){xsl:merge{xsl:merge-source(select=1 for-each-item=1 for-each-source=1){xsl:merge-key} xsl:merge-action}}
+case	element_in_13	-	xsl:template(name=a){xsl:merge{xsl:merge-source(select=1 for-each-item=1 streamable=yes){xsl:merge-key} xsl:merge-action}}
+case	element_in_14	-	xsl:template(name=a){xsl:merge{xsl:merge-source(select=1 use-accumulators=''){xsl:merge-key} xsl:merge-action}}
+case	element_in_15	-	xsl:template(name=a){xsl:merge{xsl:merge-source(select=1 for-each-source=1 use-accumulators=''){xsl:merge-key} xsl:merge-action}}
+case	element_in_16	-	xsl:template(name=a){xsl:merge{xsl:merge-source(select=1){xsl:merge-key xsl:merge-key} xsl:merge-source(select=1){xsl:merge-key} xsl:merge-action}}
+case	element_in_17	-	xsl:template(name=a){xsl:merge{xsl:merge-source(name=a select=1){xsl:merge-key} xsl:merge-source(select=1 name=a){xsl:merge-key} xsl:merge-action}}
+case	element_in_18	-	xsl:template(name=a){xsl:merge{xsl:merge-source(name=a select=1){xsl:merge-key} xsl:merge-source(select=1 name=b){xsl:merge-key} xsl:merge-action{b}}}
+
+# Calls, iterate and on-empty.
+case	call_1	-	xsl:template(name=t){xsl:param(name=x required=yes) xsl:param(name=u tunnel=yes required=yes)} xsl:template(name=a){xsl:call-template(name=zz)}
+case	call_2	-	xsl:template(name=t){xsl:param(name=x required=yes) xsl:param(name=u tunnel=yes required=yes)} xsl:template(name=a){xsl:call-template(name=t)}
+case	call_3	-	xsl:template(name=t){xsl:param(name=x required=yes) xsl:param(name=u tunnel=yes required=yes)} xsl:template(name=a){xsl:call-template(name=t){xsl:with-param(name=x)}}
+case	call_4	-	xsl:template(name=t){xsl:param(name=x required=yes) xsl:param(name=u tunnel=yes required=yes)} xsl:template(name=a){xsl:call-template(name=t){xsl:with-param(name=y)}}
+case	call_5	-	xsl:template(name=t){xsl:param(name=x required=yes) xsl:param(name=u tunnel=yes required=yes)} xsl:template(name=a){xsl:call-template(name=t){xsl:with-param(name=x tunnel=yes)}}
+case	call_6	-	xsl:template(name=t){xsl:param(name=x required=yes) xsl:param(name=u tunnel=yes required=yes)} xsl:template(name=a){xsl:call-template(name=t){xsl:with-param(name=x) xsl:with-param(name=o tunnel=yes)}}
+case	call_7	-	xsl:template(name=t){xsl:param(name=x required=yes) xsl:param(name=u tunnel=yes required=yes)} xsl:template(name=a){xsl:call-template(name=t){xsl:with-param(name=x) xsl:with-param(name=u)}}
+case	call_8	-	xsl:template(name=t){xsl:param(name=x required=yes) xsl:param(name=u tunnel=yes required=yes)} xsl:template(name=a){xsl:call-template(name=xsl:original)}
+case	iterate_1	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:break}}
+case	iterate_2	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:next-iteration}}
+case	iterate_3	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) b xsl:break}}
+case	iterate_4	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:break b}}
+case	iterate_5	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:if(test=1){xsl:break}}}
+case	iterate_6	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:if(test=1){xsl:break} b}}
+case	iterate_7	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:choose{xsl:when(test=1){xsl:break} xsl:otherwise{xsl:next-iteration}}}}
+case	iterate_8	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:choose{xsl:when(test=1){xsl:break}} b}}
+case	iterate_9	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:for-each(select=1){xsl:break}}}
+case	iterate_10	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) b{xsl:break}}}
+case	iterate_11	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:try{xsl:break xsl:catch{xsl:next-iteration}}}}
+case	iterate_12	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:try{xsl:break b xsl:catch}}}
+case	iterate_13	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:break xsl:fallback}}
+case	iterate_14	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:next-iteration{xsl:with-param(name=p)}}}
+case	iterate_15	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:next-iteration{xsl:with-param(name=q)}}}
+case	iterate_16	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:iterate(select=1){xsl:break} b}}
+case	iterate_17	-	xsl:template(name=a){xsl:iterate(select=1){xsl:param(name=p) xsl:iterate(select=1){xsl:break} xsl:break}}
+case	iterate_not_1	-	xsl:template(name=a){xsl:break}
+case	iterate_not_2	-	xsl:template(name=a){xsl:for-each(select=1){xsl:next-iteration}}
+case	on_empty_1	-	xsl:template(name=a){b xsl:on-empty}
+case	on_empty_2	-	xsl:template(name=a){xsl:on-empty b}
+case	on_empty_3	-	xsl:template(name=a){xsl:on-empty ' ' xsl:text{x}}
+case	on_empty_4	-	xsl:template(name=a){xsl:on-empty xsl:on-empty}
+case	on_empty_5	-	xsl:template(name=a){xsl:on-non-empty b xsl:on-non-empty xsl:on-empty}
+case	on_empty_6	-	xsl:template(name=a){xsl:try{b xsl:on-empty xsl:catch}}
+case	on_empty_7	-	xsl:template(name=a){xsl:on-empty 'x'}
+
+# Tail calls.
+case	tail_1	-	xsl:template(name=a){xsl:call-template(name=a)}
+case	tail_2	-	xsl:template(name=a){b xsl:call-template(name=a)}
+case	tail_3	-	xsl:template(name=a){xsl:call-template(name=a) b}
+case	tail_4	-	xsl:template(name=a){xsl:if(test=1){xsl:call-template(name=a)}}
+case	tail_5	-	xsl:template(name=a){xsl:choose{xsl:when(test=1){xsl:call-template(name=a)} xsl:when(test=2){xsl:call-template(name=a) b} xsl:otherwise{xsl:if(test=1){xsl:call-template(name=a)}}}}
+case	tail_6	-	xsl:template(name=a){xsl:sequence{xsl:call-template(name=a)}}
+case	tail_7	-	xsl:template(name=a){b{xsl:call-template(name=a)}}
+case	tail_8	-	xsl:template(name=a){xsl:on-non-empty xsl:call-template(name=a)}
+case	tail_9	-	xsl:template(name=a){xsl:if(test=1){xsl:on-non-empty xsl:call-template(name=a)}}
+case	tail_10	-	xsl:template(name=a){xsl:for-each(select=1){xsl:call-template(name=a)}}
+case	tail_as_1	-	xsl:template(name=a as='item()*'){xsl:call-template(name=a)}
+
+# Declarations with the same name.
+case	twice_1	-	xsl:template(name=a) xsl:template(name=a)
+module	low	xsl:template(name=a)
+case	override_1	-	xsl:import(href=low) xsl:template(name=a)
+module	low	xsl:template(name=a) xsl:template(name=a)
+case	override_two_1	-	xsl:import(href=low) xsl:template(name=a)
+case	twice_2	-	xsl:function(name=f:a) xsl:function(name=f:a)
+module	low	xsl:function(name=f:a)
+case	override_2	-	xsl:import(href=low) xsl:function(name=f:a)
+module	low	xsl:function(name=f:a) xsl:function(name=f:a)
+case	override_two_2	-	xsl:import(href=low) xsl:function(name=f:a)
+case	twice_3	-	xsl:variable(name=a) xsl:variable(name=a)
+module	low	xsl:variable(name=a)
+case	override_3	-	xsl:import(href=low) xsl:variable(name=a)
+module	low	xsl:variable(name=a) xsl:variable(name=a)
+case	override_two_3	-	xsl:import(href=low) xsl:variable(name=a)
+case	twice_4	-	xsl:character-map(name=a) xsl:character-map(name=a)
+module	low	xsl:character-map(name=a)
+case	override_4	-	xsl:import(href=low) xsl:character-map(name=a)
+module	low	xsl:character-map(name=a) xsl:character-map(name=a)
+case	override_two_4	-	xsl:import(href=low) xsl:character-map(name=a)
+case	twice_5	-	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=a)} xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=a)}
+module	low	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=a)}
+case	override_5	-	xsl:import(href=low) xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=a)}
+module	low	xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=a)} xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=a)}
+case	override_two_5	-	xsl:import(href=low) xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=a)}
+case	twice_6	-	xsl:attribute-set(name=a) xsl:attribute-set(name=a)
+module	low	xsl:attribute-set(name=a)
+case	override_6	-	xsl:import(href=low) xsl:attribute-set(name=a)
+module	low	xsl:attribute-set(name=a) xsl:attribute-set(name=a)
+case	override_two_6	-	xsl:import(href=low) xsl:attribute-set(name=a)
+case	twice_7	-	xsl:key(name=a match=a use=1) xsl:key(name=a match=a use=1)
+module	low	xsl:key(name=a match=a use=1)
+case	override_7	-	xsl:import(href=low) xsl:key(name=a match=a use=1)
+module	low	xsl:key(name=a match=a use=1) xsl:key(name=a match=a use=1)
+case	override_two_7	-	xsl:import(href=low) xsl:key(name=a match=a use=1)
+case	twice_8	-	xsl:decimal-format(name=a) xsl:decimal-format(name=a)
+module	low	xsl:decimal-format(name=a)
+case	override_8	-	xsl:import(href=low) xsl:decimal-format(name=a)
+module	low	xsl:decimal-format(name=a) xsl:decimal-format(name=a)
+case	override_two_8	-	xsl:import(href=low) xsl:decimal-format(name=a)
+case	twice_9	-	xsl:mode(name=a) xsl:mode(name=a)
+module	low	xsl:mode(name=a)
+case	override_9	-	xsl:import(href=low) xsl:mode(name=a)
+module	low	xsl:mode(name=a) xsl:mode(name=a)
+case	override_two_9	-	xsl:import(href=low) xsl:mode(name=a)
+case	twice_10	-	xsl:output(name=a) xsl:output(name=a)
+module	low	xsl:output(name=a)
+case	override_10	-	xsl:import(href=low) xsl:output(name=a)
+module	low	xsl:output(name=a) xsl:output(name=a)
+case	override_two_10	-	xsl:import(href=low) xsl:output(name=a)
+case	arity_1	-	xsl:function(name=f:a) xsl:function(name=f:a){xsl:param(name=x)} xsl:variable(name=v select='f:a(), f:a(1), f:a#1')
+case	key_1	-	xsl:key(name=a match=a use=1 composite=yes) xsl:key(name=a match=b use=1)
+case	key_2	-	xsl:key(name=a match=a use=1) xsl:key(name=a match=b use=1 default-collation=http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive)
+case	key_3	-	xsl:key(name=a match=a use=1) xsl:key(name=a match=b use=1 collation=http://www.w3.org/2005/xpath-functions/collation/codepoint)
+case	space_1	-	xsl:strip-space(elements='a b') xsl:preserve-space(elements='c b')
+case	space_2	-	xsl:preserve-space(elements='*') xsl:strip-space(elements='*')
+module	low	xsl:strip-space(elements=a)
+case	space_3	-	xsl:import(href=low) xsl:preserve-space(elements=a)
+module	low	=xsl:stylesheet(version=3.0 input-type-annotations=strip xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	annotations_1	-	=xsl:stylesheet(version=3.0 input-type-annotations=preserve xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:include(href=low)}
+module	low	=xsl:stylesheet(version=3.0 input-type-annotations=strip xmlns:xsl=http://www.w3.org/1999/XSL/Transform)
+case	annotations_2	-	=xsl:stylesheet(version=3.0 input-type-annotations=unspecified xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:include(href=low)}
+module	low	xsl:global-context-item(as='map( * )')
+case	context_item_1	-	xsl:include(href=low) xsl:global-context-item(as='map(*)')
+module	low	xsl:global-context-item(as='item()')
+case	context_item_2	-	xsl:include(href=low) xsl:global-context-item(as='node()')
+module	low	xsl:global-context-item(use=required)
+case	context_item_3	-	xsl:include(href=low) xsl:global-context-item(use=' required ')
+module	low	xsl:global-context-item(use=required)
+case	context_item_4	-	xsl:include(href=low) xsl:global-context-item
+module	low	xsl:global-context-item(as='map(*)' use=required)
+case	context_item_5	-	xsl:include(href=low) xsl:global-context-item(as='map(*)')
+
+# Merged declarations, aliases and decimal formats.
+case	merge_output_1	-	xsl:output(indent=yes) xsl:output(indent=yes)
+case	merge_output_2	-	xsl:output(indent=yes) xsl:output(indent=no)
+case	merge_output_3	-	xsl:output(name=n indent=yes) xsl:output(indent=no)
+case	merge_output_4	-	xsl:output(name=n indent=yes) xsl:output(name=n indent=no)
+module	low	xsl:output(indent=yes) xsl:output(indent=no)
+case	merge_import_output_1	-	xsl:import(href=low) xsl:output(indent=yes)
+module	low	xsl:output(indent=yes) xsl:output(indent=no)
+case	merge_import_output_2	-	xsl:import(href=low) xsl:output
+module	low	xsl:output(indent=no) xsl:output(indent=yes)
+case	merge_import_output_3	-	xsl:import(href=low) xsl:output(indent=no)
+module	low	xsl:output(indent=no) xsl:output(indent=yes)
+case	merge_import_output_4	-	xsl:import(href=low) xsl:output
+case	merge_mode_1	-	xsl:mode(on-no-match=fail) xsl:mode(on-no-match=fail)
+case	merge_mode_2	-	xsl:mode(on-no-match=fail) xsl:mode(on-no-match=shallow-skip)
+case	merge_mode_3	-	xsl:mode(name=n on-no-match=fail) xsl:mode(on-no-match=shallow-skip)
+case	merge_mode_4	-	xsl:mode(name=n on-no-match=fail) xsl:mode(name=n on-no-match=shallow-skip)
+module	low	xsl:mode(on-no-match=fail) xsl:mode(on-no-match=shallow-skip)
+case	merge_import_mode_1	-	xsl:import(href=low) xsl:mode(on-no-match=fail)
+module	low	xsl:mode(on-no-match=fail) xsl:mode(on-no-match=shallow-skip)
+case	merge_import_mode_2	-	xsl:import(href=low) xsl:mode
+module	low	xsl:mode(on-no-match=shallow-skip) xsl:mode(on-no-match=fail)
+case	merge_import_mode_3	-	xsl:import(href=low) xsl:mode(on-no-match=shallow-skip)
+module	low	xsl:mode(on-no-match=shallow-skip) xsl:mode(on-no-match=fail)
+case	merge_import_mode_4	-	xsl:import(href=low) xsl:mode
+case	merge_decimal-format_1	-	xsl:decimal-format(percent=p) xsl:decimal-format(percent=p)
+case	merge_decimal-format_2	-	xsl:decimal-format(percent=p) xsl:decimal-format(percent=q)
+case	merge_decimal-format_3	-	xsl:decimal-format(name=n percent=p) xsl:decimal-format(percent=q)
+case	merge_decimal-format_4	-	xsl:decimal-format(name=n percent=p) xsl:decimal-format(name=n percent=q)
+module	low	xsl:decimal-format(percent=p) xsl:decimal-format(percent=q)
+case	merge_import_decimal-format_1	-	xsl:import(href=low) xsl:decimal-format(percent=p)
+module	low	xsl:decimal-format(percent=p) xsl:decimal-format(percent=q)
+case	merge_import_decimal-format_2	-	xsl:import(href=low) xsl:decimal-format
+module	low	xsl:decimal-format(percent=q) xsl:decimal-format(percent=p)
+case	merge_import_decimal-format_3	-	xsl:import(href=low) xsl:decimal-format(percent=q)
+module	low	xsl:decimal-format(percent=q) xsl:decimal-format(percent=p)
+case	merge_import_decimal-format_4	-	xsl:import(href=low) xsl:decimal-format
+case	merge_lists_1	-	xsl:output(cdata-section-elements='a b' use-character-maps=c) xsl:output(cdata-section-elements='b d' suppress-indentation=x method=xml) xsl:output(method=' xml ' use-character-maps='c d' encoding=a) xsl:character-map(name=c) xsl:character-map(name=d use-character-maps=c)
+case	merge_names_1	-	xsl:output(method=f:a) xsl:output(method=f:b)
+case	merge_names_2	-	xsl:output(method=f:a) xsl:output(method='Q{http://f}a')
+case	merge_names_3	-	xsl:mode(use-accumulators='a b') xsl:mode(use-accumulators='b a') xsl:accumulator(name=a initial-value=1){xsl:accumulator-rule(match=a)} xsl:accumulator(name=b initial-value=1){xsl:accumulator-rule(match=a)}
+case	merge_names_4	-	xsl:output(encoding=a) xsl:output(encoding=b)
+case	alias_1	-	xsl:namespace-alias(stylesheet-prefix=f result-prefix=xsl) xsl:template(name=a){f:b(f:c=1 f:d='{1}'){e:c}}
+case	alias_2	-	xsl:namespace-alias(stylesheet-prefix=f result-prefix=#default) xsl:template(name=a xmlns=http://d){f:b(f:c=1){c}}
+case	alias_3	-	xsl:namespace-alias(stylesheet-prefix=f result-prefix=#default) xsl:template(name=a){f:b(f:c=1){c}}
+case	alias_4	-	xsl:namespace-alias(stylesheet-prefix=#default result-prefix=e) xsl:template(name=a){b(c=1){f:c}}
+case	alias_5	-	xsl:namespace-alias(stylesheet-prefix=f result-prefix=e) xsl:namespace-alias(stylesheet-prefix=f result-prefix=xs)
+case	alias_6	-	xsl:namespace-alias(stylesheet-prefix=f result-prefix=e) xsl:namespace-alias(stylesheet-prefix=f result-prefix=e)
+case	alias_7	-	xsl:namespace-alias(stylesheet-prefix=f result-prefix=e) xsl:namespace-alias(stylesheet-prefix=e result-prefix=xsl) xsl:template(name=a exclude-result-prefixes='e xs f'){f:b{e:c(xmlns:g=http://f)}}
+case	alias_8	-	xsl:namespace-alias(stylesheet-prefix=f)
+case	alias_9	-	xsl:namespace-alias(stylesheet-prefix=f result-prefix=zz)
+module	low	xsl:namespace-alias(stylesheet-prefix=f result-prefix=xs) xsl:namespace-alias(stylesheet-prefix=f result-prefix=e)
+case	alias_import_1	-	xsl:import(href=low) xsl:namespace-alias(stylesheet-prefix=f result-prefix=xsl)
+module	low	xsl:namespace-alias(stylesheet-prefix=f result-prefix=xs)
+case	alias_import_2	-	xsl:import(href=low) xsl:namespace-alias(stylesheet-prefix=f result-prefix=xsl) xsl:template(name=a){f:b}
+case	namespaces_1	-	xsl:template(name=a){b(xmlns=http://d xmlns:g=http://g xsl:exclude-result-prefixes='g f'){c(xmlns:h=http://h xmlns='' xsl:extension-element-prefixes=e){e:x{xsl:fallback{d}} g:y(g:z=1 xml:lang=sv)}}}
+case	extension_1	-	xsl:template(name=a){e:x(xsl:extension-element-prefixes=e){b}}
+case	format_1	-	xsl:decimal-format(decimal-separator=',') xsl:variable(name=v select="format-number(1, '0.0')")
+case	format_2	-	xsl:decimal-format(percent=‰) xsl:variable(name=v select="format-number(1, '0.0')")
+case	format_3	-	xsl:decimal-format(zero-digit=٠ digit=0 grouping-separator=' ' minus-sign=m infinity=∞ NaN='') xsl:variable(name=v select="format-number(1, '0.0')")
+case	format_4	-	xsl:decimal-format(exponent-separator=E pattern-separator=E) xsl:variable(name=v select="format-number(1, '0.0')")
+case	format_5	-	xsl:decimal-format(name=f:n infinity=x NaN=y) xsl:variable(name=v select="format-number(1, '0.0')")
+case	format_6	-	xsl:decimal-format(name=xs:n) xsl:variable(name=v select="format-number(1, '0.0')")
+case	format_7	-	xsl:decimal-format(name=n decimal-separator=!) xsl:variable(name=v select="format-number(1, '0', 'n')")
+
+# Names of other declarations.
+case	names_1	-	xsl:attribute-set(name=a use-attribute-sets=zz)
+case	names_2	-	xsl:attribute-set(name=a use-attribute-sets=a)
+case	names_3	-	xsl:attribute-set(name=a use-attribute-sets=b) xsl:attribute-set(name=b use-attribute-sets=a)
+case	names_4	-	xsl:attribute-set(name=a use-attribute-sets=b) xsl:attribute-set(name=b) xsl:attribute-set(name=b use-attribute-sets='c a') xsl:attribute-set(name=c)
+case	names_5	-	xsl:attribute-set(name=a use-attribute-sets=b streamable=yes) xsl:attribute-set(name=b)
+case	names_6	-	xsl:attribute-set(name=a use-attribute-sets=b streamable=yes) xsl:attribute-set(name=b streamable=1)
+case	names_7	-	xsl:character-map(name=a use-character-maps=zz)
+case	names_8	-	xsl:character-map(name=a use-character-maps='b a') xsl:character-map(name=b)
+case	names_9	-	xsl:character-map(name=a use-character-maps=b) xsl:character-map(name=b use-character-maps=a)
+case	names_10	-	xsl:output(use-character-maps=zz)
+case	names_11	-	xsl:mode(use-accumulators=zz)
+case	names_12	-	xsl:template(name=a){xsl:copy(use-attribute-sets=zz)}
+case	names_13	-	xsl:template(name=a){xsl:copy(use-attribute-sets='b c') d(xsl:use-attribute-sets=b)} xsl:attribute-set(name=b) xsl:attribute-set(name=c)
+
+# Modes and rules.
+case	rules_1	-	xsl:template(match='a|b|a|*') xsl:template(match='a|b|a' priority=2) xsl:template(match=a mode='x y') xsl:template(match='a/b|c[1]|@d|text()' mode='#all') xsl:template(match=/ mode='#unnamed x') xsl:template(match='.[1]' mode=y) xsl:template(match='key("k",1)' mode=y) xsl:mode(name=z) xsl:key(name=k match=a use=1) xsl:template(name=q){xsl:apply-templates(mode=x) xsl:apply-templates(mode=nothing) xsl:apply-templates(mode='#current') xsl:apply-templates}
+module	low	xsl:template(match=a priority=9) xsl:template(match=b) xsl:template(match='a|b' default-mode=q)
+case	rules_2	-	xsl:import(href=low) xsl:template(match=a priority=-9) xsl:template(match=b) xsl:template(match=b default-mode=q)
+case	rules_3	-	xsl:template(match='element(a)|element(*,xs:string)|document-node(element(b))|*:c|f:*|Q{http://q}d|node()|comment()|processing-instruction(p)|namespace-node()|id("i")|a except b|(c|d)|a/(b|c)')
+case	rules_4	-	xsl:template(match='n0|n1|n2|n3|n4|n5|n6|n7|n8|n9|n10|n11|n12|n13|n14|n15|n16|n17|n18|n19|n20|n21|n22|n23|n24|n25|n26|n27|n28|n29|n30|n31|n32|n33|n34|n35|n36|n37|n38|n39|n40|n41|n42|n43|n44|n45|n46|n47|n48|n49|n0|n1|n2|n3|n4|n5|n6|n7|n8|n9|n10|n11|n12|n13|n14|n15|n16|n17|n18|n19|n20|n21|n22|n23|n24|n25|n26|n27|n28|n29|n30|n31|n32|n33|n34|n35|n36|n37|n38|n39|n40|n41|n42|n43|n44|n45|n46|n47|n48|n49|n0|n1|n2|n3|n4|n5|n6|n7|n8|n9|n10|n11|n12|n13|n14|n15|n16|n17|n18|n19') xsl:template(match='n0|n3|n6|n9|n12|n15|n18|n21|n24|n27|n30|n33|n36|n39|n42|n45|n48|n51|n54|n57|n60|n63|n66|n69|n72|n75|n78|n81|n84|n87')
+case	declared_1	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform  xmlns:f=http://f){xsl:template(match=a)}
+case	declared_2	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform  xmlns:f=http://f){xsl:mode xsl:template(match=a)}
+case	declared_3	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform  xmlns:f=http://f){xsl:mode xsl:template(match=a mode=b)}
+case	declared_4	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform  xmlns:f=http://f){xsl:mode xsl:template(match=a mode='#all')}
+case	declared_5	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform  xmlns:f=http://f){xsl:mode xsl:template(name=a){xsl:apply-templates(mode=b)}}
+case	declared_6	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform  xmlns:f=http://f){xsl:mode xsl:template(name=a){xsl:apply-templates(mode='#current')}}
+case	declared_7	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform  xmlns:f=http://f){xsl:mode xsl:template(name=a){b(xsl:default-mode=q)}}
+case	declared_8	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(match=a mode=b)}
+case	declared_9	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform default-mode=q xmlns:f=http://f){xsl:mode}
+case	declared_10	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform default-mode=q xmlns:f=http://f){xsl:mode(name=q) xsl:template(match=a){xsl:apply-templates}}
+
+# Packages: visibility, expose, accept and override.
+case	expose_1	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=template names=a visibility=public)}
+case	expose_2	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=template names=zz visibility=public)}
+case	expose_3	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component='*' names='*' visibility=final) xsl:template(name=b visibility=private)}
+case	expose_4	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=template names=a visibility=abstract)}
+case	expose_5	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=template names=b visibility=public) xsl:template(name=b visibility=private)}
+case	expose_6	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=template names=b visibility=private) xsl:template(name=b visibility=final)}
+case	expose_7	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=template names=b visibility=final) xsl:template(name=b visibility=public)}
+case	expose_8	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=mode names='m *' visibility=public) xsl:mode(name=m)}
+case	expose_9	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=mode names=zz visibility=public)}
+case	expose_10	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=mode names=m visibility=final) xsl:mode(name=m visibility=private)}
+case	expose_11	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=function names='f:a#0 f:*' visibility=public) xsl:function(name=f:a) xsl:function(name=f:a){xsl:param(name=x)}}
+case	expose_12	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=function names=f:a visibility=public) xsl:function(name=f:a)}
+case	expose_13	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose(component=attribute-set names=s visibility=hidden) xsl:attribute-set(name=s)}
+case	expose_14	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:template(name=q visibility=abstract)}
+case	expose_15	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:template(name=q visibility=hidden)}
+case	expose_16	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:param(name=x) xsl:expose(component=variable names=x visibility=private)}
+case	expose_17	-	=xsl:package(version=3.0 name=p xmlns:xsl=http://www.w3.org/1999/XSL/Transform declared-modes=no xmlns:f=http://f){xsl:template(name=a) xsl:expose}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	use_1	-	xsl:use-package(name=p){ xsl:override{}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	use_2	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	use_3	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:call-template(name=t){xsl:with-param(name=x select=1)} xsl:call-template(name=ta) xsl:apply-templates(mode=m) xsl:sequence(select='f:f(1), $v, $par')}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	use_4	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:call-template(name=tp)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	use_5	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta)}} xsl:variable(name=par)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	use_6	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta)}} xsl:variable(name=v)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	use_7	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta)}} xsl:template(name=t)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	use_8	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta)}} xsl:mode(name=m)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	use_9	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta)}} xsl:template(match=a mode=m)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_1	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t){xsl:param(name=x as='xs:string ' required=1) xsl:call-template(name=xsl:original){xsl:with-param(name=x select=$x)}}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_2	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_3	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t){xsl:param(name=x as=xs:string)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_4	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t){xsl:param(name=x as=xs:int required=yes)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_5	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t){xsl:param(name=x as=xs:string required=yes tunnel=yes)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_6	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t){xsl:param(name=x as=xs:string required=yes) xsl:param(name=y)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_7	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t){xsl:param(name=x as=xs:string required=yes) xsl:param(name=y required=yes)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_8	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t as=xs:string){xsl:param(name=x as=xs:string required=yes)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_9	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t){xsl:context-item(use=required) xsl:param(name=x as=xs:string required=yes)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_10	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t){xsl:context-item(use=optional as='item()') xsl:param(name=x as=xs:string required=yes)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_11	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t){xsl:context-item(as='node()') xsl:param(name=x as=xs:string required=yes)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_12	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=u){xsl:context-item(use=required as='element( )')}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_13	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=u)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_14	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=u){xsl:context-item(use=required as='node()')}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_15	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=tf)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_16	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=tp)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_17	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=zz)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_18	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:function(name=f:f as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='xsl:original($x)')}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_19	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:function(name=f:f as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='xsl:original()')}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_20	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:function(name=f:f as=xs:string){xsl:param(name=x)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_21	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:function(name=f:f){xsl:param(name=x as=xs:string)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_22	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:function(name=f:f)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_23	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:function(name=f:n new-each-time=no)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_24	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:function(name=f:n)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_25	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:variable(name=v select='$xsl:original + 1')}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_26	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:variable(name=v select='$v')}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_27	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:variable(name=v as=xs:int select=1)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_28	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:param(name=par)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_29	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:attribute-set(name=s streamable=yes use-attribute-sets=xsl:original)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_30	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:attribute-set(name=s)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_31	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(match=c mode=m){xsl:next-match xsl:apply-templates(mode=m)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_32	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(match=c mode=m){xsl:apply-imports}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_33	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(match=c mode=mf)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_34	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(match=c mode=mp)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_35	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(match=c mode=zz)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_36	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(match=c)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_37	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(match=c mode='#all')}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_38	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(match='c|d' mode=m priority=3) xsl:template(match=a mode=m)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_39	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t visibility=final){xsl:param(name=x as=xs:string required=yes)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_use_40	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=t visibility=abstract){xsl:param(name=x as=xs:string required=yes)}}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_original_1	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta){xsl:call-template(name=xsl:original)}}} 
+case	override_original_2	-	xsl:template(name=a){xsl:sequence(select='xsl:original()')}
+case	override_original_3	-	xsl:template(name=a){xsl:sequence(select=$xsl:original)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_twice_1	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta) xsl:template(name=ta)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	override_twice_2	-	xsl:use-package(name=p){ xsl:override{xsl:template(name=ta)}} xsl:template(name=ta)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_1	-	xsl:use-package(name=p){xsl:accept(component=template names=t visibility=final) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_2	-	xsl:use-package(name=p){xsl:accept(component=template names=tf visibility=public) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_3	-	xsl:use-package(name=p){xsl:accept(component=template names=tp visibility=private) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_4	-	xsl:use-package(name=p){xsl:accept(component=template names=ta visibility=private) xsl:override{}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_5	-	xsl:use-package(name=p){xsl:accept(component=template names=ta visibility=hidden) xsl:override{}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_6	-	xsl:use-package(name=p){xsl:accept(component=template names=zz visibility=private) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_7	-	xsl:use-package(name=p){xsl:accept(component='*' names='*' visibility=hidden) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_8	-	xsl:use-package(name=p){xsl:accept(component=template names='*' visibility=public) xsl:accept(component=template names=t visibility=hidden) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_9	-	xsl:use-package(name=p){xsl:accept(component=mode names=m visibility=hidden) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_10	-	xsl:use-package(name=p){xsl:accept(component=mode names=mf visibility=public) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_11	-	xsl:use-package(name=p){xsl:accept(component=mode names=m visibility=public) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_12	-	xsl:use-package(name=p){xsl:accept(component=function names=f:f#1 visibility=final) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_13	-	xsl:use-package(name=p){xsl:accept(component=function names=f:f visibility=final) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_14	-	xsl:use-package(name=p){xsl:accept(component=variable names='v par' visibility=final) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_15	-	xsl:use-package(name=p){xsl:accept(component=variable names='*' visibility=hidden) xsl:override{xsl:template(name=ta)}} xsl:template(name=a){xsl:apply-templates(mode=m) xsl:apply-templates(mode=mf) xsl:call-template(name=tf)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public){xsl:param(name=x as=xs:string required=yes)} xsl:template(name=tf visibility=final) xsl:template(name=tp) xsl:template(name=ta visibility=abstract) xsl:function(name=f:f visibility=public as=xs:string){xsl:param(name=x as=xs:string) xsl:sequence(select='$v, $x')} xsl:variable(name=v visibility=public select=1) xsl:param(name=par) xsl:attribute-set(name=s visibility=public streamable=yes) xsl:mode(name=m visibility=public) xsl:mode(name=mf visibility=final) xsl:mode(name=mp) xsl:template(match=a mode=m) xsl:template(match='a|b' mode=mf) xsl:template(name=u visibility=public){xsl:context-item(use=required as='element()') xsl:call-template(name=t){xsl:with-param(name=x select="''")} xsl:call-template(name=ta) xsl:apply-templates(mode=m)} xsl:function(name=f:n visibility=public new-each-time=no)}
+case	accept_overridden_1	-	xsl:use-package(name=p){xsl:accept(component=template names=ta visibility=abstract) xsl:override{xsl:template(name=ta)}} 
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public) xsl:mode(name=m visibility=public)}
+package	q	=xsl:package(version=3.0 name=q package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public) xsl:mode(name=n visibility=public)}
+case	two_packages_1	-	xsl:use-package(name=p) xsl:use-package(name=q)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:mode(name=m visibility=public)}
+package	q	=xsl:package(version=3.0 name=q package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:mode(name=m visibility=public)}
+case	two_packages_2	-	xsl:use-package(name=p) xsl:use-package(name=q)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:mode(name=m visibility=public)}
+package	q	=xsl:package(version=3.0 name=q package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:mode(name=m visibility=public)}
+case	two_packages_3	-	xsl:use-package(name=p){xsl:accept(component=mode names=m visibility=hidden)} xsl:use-package(name=q) xsl:template(name=a){xsl:apply-templates(mode=m)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public) xsl:template(name=c visibility=public){xsl:call-template(name=t)} xsl:mode(name=m visibility=public) xsl:template(match=a mode=m)}
+package	q	=xsl:package(version=3.0 name=q package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:use-package(name=p){xsl:accept(component='*' names='*' visibility=public) xsl:override{xsl:template(name=t visibility=public) xsl:template(match=b mode=m)}}}
+case	three_packages_1	-	xsl:use-package(name=q){xsl:override{xsl:template(name=t){xsl:call-template(name=xsl:original)} xsl:template(match=c mode=m)}} xsl:use-package(name=p) xsl:template(name=a)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:template(name=t visibility=public) xsl:template(name=c visibility=public){xsl:call-template(name=t)} xsl:mode(name=m visibility=public) xsl:template(match=a mode=m)}
+package	q	=xsl:package(version=3.0 name=q package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform xmlns:xs=http://www.w3.org/2001/XMLSchema xmlns:f=http://f){xsl:use-package(name=p){xsl:accept(component='*' names='*' visibility=public) xsl:override{xsl:template(name=t visibility=public) xsl:template(match=b mode=m)}}}
+case	three_packages_2	-	xsl:use-package(name=q){xsl:override{xsl:template(name=t){xsl:call-template(name=xsl:original)} xsl:template(match=c mode=m)}} xsl:template(name=a){xsl:call-template(name=c) xsl:apply-templates(mode=m)}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:template(name=t visibility=public)}
+module	low	xsl:template(name=t)
+case	override_twice_3	-	xsl:import(href=low) xsl:use-package(name=p){xsl:override{xsl:template(name=t)}}
+case	rules_index	-	xsl:template(match='a|*|b' priority=2) xsl:template(match='c|node()|c' priority=1) xsl:template(match='a|b' priority=0)
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:mode(name=m visibility=public)}
+case	override_mode	-	=xsl:package(version=3.0 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:use-package(name=p){xsl:override{xsl:template(match=a mode=m){xsl:apply-templates(mode=nothing)}}}}
+package	p	=xsl:package(version=3.0 name=p package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:attribute-set(name=s visibility=public use-attribute-sets=t) xsl:attribute-set(name=t visibility=public)}
+case	override_circle	-	xsl:use-package(name=p){xsl:override{xsl:attribute-set(name=t use-attribute-sets=s)}}
+case	original_in_pattern	-	xsl:template(match="a[xsl:original()]")
+case	original_in_pattern_2	-	xsl:template(match="a[$xsl:original]")

@@ -726,17 +726,309 @@ final class Xslt30Package
         return v;
     }
 
-    /** The component that xsl:original refers to in the component that is being compiled. */
+    // The checks /////////////////////////////////////////////////////////////////////////////
+
+    // x30p_is_named_component
+    private static boolean isNamedComponent(Component k)
+    {
+        if (k.name.local() == null) return false;
+        for (int i = 0; i < 4; i++) if (k.kind == KIND_VALUES[i]) return true;
+        return false;
+    }
+
+    // x30p_declared
+    private static int declared(Compiler c, Component k)
+    {
+        if (!isNamedComponent(k)) return -1;
+        return word(c, k.node, "visibility", VISIBILITIES, 4, false);
+    }
+
+    /** Set the visibility of the components, find those that xsl:override overrides, and raise the
+        errors of xsl:expose, xsl:accept and xsl:override. */
+    // xml_xslt30_visibilities
+    static void visibilities(Compiler c)
+    {
+        Stylesheet s = c.s;
+        // The names of xsl:expose and xsl:accept.
+        for (Component k = s.first; k != null; k = k.next)
+        {
+            if (Xslt30Module.isElement(k.node, "expose")) k.pkg.exposes = readNames(c, k.node, k.pkg.exposes);
+        }
+        for (Component k = s.first; k != null; k = k.next)
+        {
+            // xsl:param has no visibility, the check of the attributes reports it.
+            int declared = isParam(k) ? -1 : declared(c, k);
+            boolean isStatic = k.value != null;
+            if (!isNamedComponent(k) || isStatic) k.visibility = Xslt30.VIS_PRIVATE;
+            else if (isParam(k)) k.visibility = Xslt30.VIS_PUBLIC;
+            else if (k.overrides != null) k.visibility = declared >= 0 ? declared : Xslt30.VIS_PRIVATE;
+            else k.visibility = visibility(c, k.pkg, k.node, k.kind, k.name, k.arity, declared);
+            if (k.visibility == Xslt30.VIS_ABSTRACT && k.pkg == s.top)
+            {
+                throw Xslt30Module.raise(c, k.node, "XTSE3080", "the principal package has the abstract component " + k.name.local());
+            }
+        }
+        for (Package u = s.top.next; u != null; u = u.next) checkAccepts(c, u);
+        // The components that xsl:override overrides.
+        for (Component k = s.first; k != null; k = k.next)
+        {
+            if (k.overrides == null || k.name.local() == null) continue;
+            int[] v = { Xslt30.VIS_PRIVATE };
+            k.original = seen(s, k.overrides, k.kind, k.name, k.arity, v, null);
+            if (k.original == null)
+            {
+                throw Xslt30Module.raise(c, k.node, "XTSE3058", "the used package has no " + XmlDomApi.nodeName(k.node) + " " + k.name.local() + " to override");
+            }
+            if (v[0] != Xslt30.VIS_PUBLIC && v[0] != Xslt30.VIS_ABSTRACT)
+            {
+                throw Xslt30Module.raise(c, k.node, "XTSE3060", k.name.local() + " is " + VISIBILITIES[v[0]] + " in the used package and cannot be overridden");
+            }
+            for (Component o = s.first; o != null; o = o.next)
+            {
+                if (o != k && o.pkg == k.pkg && sameId(o, k.kind, k.name, k.arity))
+                {
+                    throw Xslt30Module.raise(c, k.node, "XTSE3055", k.name.local() + " is declared twice in the package");
+                }
+            }
+        }
+        for (Component k = s.first; k != null; k = k.next) if (k.overrides != null && k.original != null) checkSignature(c, k);
+        // Two components with the same name.
+        for (Package p = s.top; p != null; p = p.next)
+        {
+            if (p.firstUsed == null) continue;
+            for (Component k = s.first; k != null; k = k.next)
+            {
+                if (!isNamedComponent(k)) continue;
+                int[] v = new int[1], count = new int[1];
+                if (seen(s, p, k.kind, k.name, k.arity, v, count) != null && count[0] > 1)
+                {
+                    throw Xslt30Module.raise(c, p.firstUsed.use, "XTSE3050", "the package has two components " + k.name.local());
+                }
+                if (p == s.top && seen(s, p, k.kind, k.name, k.arity, v, null) != null && v[0] == Xslt30.VIS_ABSTRACT)
+                {
+                    throw Xslt30Module.raise(c, null, "XTSE3080", "the principal package has the abstract component " + k.name.local());
+                }
+            }
+        }
+    }
+
+    /** Whether the types written in the attribute as of the two elements are the same, except for the whitespace. */
+    // x30p_same_type
+    private static boolean sameType(XmlNode a, XmlNode b, String absent)
+    {
+        String x = Xslt30Module.domAttr(a, "as", null), y = Xslt30Module.domAttr(b, "as", null);
+        return sameButSpaces(x != null ? x : absent, y != null ? y : absent);
+    }
+
+    // x30_same_but_spaces
+    static boolean sameButSpaces(String a, String b)
+    {
+        int i = 0, k = 0;
+        for (;;)
+        {
+            while (i < a.length() && isSpace(a.charAt(i))) i++;
+            while (k < b.length() && isSpace(b.charAt(k))) k++;
+            if (i == a.length() || k == b.length()) return i == a.length() && k == b.length();
+            if (a.charAt(i++) != b.charAt(k++)) return false;
+        }
+    }
+
+    // x30p_param
+    private static XmlNode param(Compiler c, XmlNode t, Static st, Name name)
+    {
+        for (XmlNode p = XmlDomApi.nodeFirstChild(t); p != null; p = XmlDomApi.nodeNext(p))
+        {
+            if (!Xslt30Module.isElement(p, "param")) continue;
+            String n = Xslt30Module.domAttr(p, "name", null);
+            if (n != null && Xslt30Module.name(c, p, st, n).equals(name)) return p;
+        }
+        return null;
+    }
+
+    // x30p_is_yes
+    private static boolean isYes(XmlNode node, String attr)
+    {
+        String v = Xslt30Module.domAttr(node, attr, null);
+        return v != null && Xslt30Module.bool(Xslt30Module.trim(v)) == 1;
+    }
+
+    /** The trimmed value of the attribute, absent when the element is null or has no such attribute. */
+    private static String attr(XmlNode node, String attr, String absent)
+    {
+        String v = node != null ? Xslt30Module.domAttr(node, attr, null) : null;
+        return v != null ? Xslt30Module.trim(v) : absent;
+    }
+
+    /** The first xsl:param from the node on. */
+    private static XmlNode nextParam(XmlNode n)
+    {
+        while (n != null && !Xslt30Module.isElement(n, "param")) n = XmlDomApi.nodeNext(n);
+        return n;
+    }
+
+    /** The signature of the overriding component must be compatible with the one it overrides. */
+    // x30p_check_signature
+    private static void checkSignature(Compiler c, Component k)
+    {
+        XmlNode a = k.node, b = k.original.node;
+        Static sa = (Static)XmlDomApi.nodeUserData(a), sb = (Static)XmlDomApi.nodeUserData(b);
+        boolean ok = true;
+        if (k.kind == Xslt30.C_VARIABLE || k.kind == Xslt30.C_FUNCTION || k.kind == Xslt30.C_TEMPLATE) ok = sameType(a, b, "item()*");
+        if (k.kind == Xslt30.C_FUNCTION)
+        {
+            XmlNode p = nextParam(XmlDomApi.nodeFirstChild(a)), q = nextParam(XmlDomApi.nodeFirstChild(b));
+            while (ok && p != null && q != null)
+            {
+                ok = sameType(p, q, "item()*");
+                p = nextParam(XmlDomApi.nodeNext(p));
+                q = nextParam(XmlDomApi.nodeNext(q));
+            }
+            if (ok && !attr(a, "new-each-time", "maybe").equals(attr(b, "new-each-time", "maybe"))) ok = false;
+        }
+        if (k.kind == Xslt30.C_TEMPLATE)
+        {
+            // The parameters of the overridden template.
+            for (XmlNode q = XmlDomApi.nodeFirstChild(b); q != null && ok; q = XmlDomApi.nodeNext(q))
+            {
+                if (!Xslt30Module.isElement(q, "param")) continue;
+                String n = Xslt30Module.domAttr(q, "name", null);
+                if (n == null) continue;
+                boolean tq = isYes(q, "tunnel");
+                XmlNode p = param(c, a, sa, Xslt30Module.name(c, q, sb, n));
+                boolean tp = p != null && isYes(p, "tunnel");
+                if (!tq) ok = p != null && !tp && sameType(p, q, "item()*") && isYes(p, "required") == isYes(q, "required");
+                else if (p != null) ok = tp && sameType(p, q, "item()*");
+            }
+            // The new parameters must be optional.
+            for (XmlNode p = XmlDomApi.nodeFirstChild(a); p != null && ok; p = XmlDomApi.nodeNext(p))
+            {
+                if (!Xslt30Module.isElement(p, "param")) continue;
+                String n = Xslt30Module.domAttr(p, "name", null);
+                if (n != null && param(c, b, sb, Xslt30Module.name(c, p, sa, n)) == null && isYes(p, "required")) ok = false;
+            }
+            XmlNode x = XmlDomApi.nodeFirstChild(a), y = XmlDomApi.nodeFirstChild(b);
+            if (!Xslt30Module.isElement(x, "context-item")) x = null;
+            if (!Xslt30Module.isElement(y, "context-item")) y = null;
+            if (ok && (x != null || y != null))
+            {
+                ok = attr(x, "use", "optional").equals(attr(y, "use", "optional")) && (x == null || y == null || sameType(x, y, "item()"));
+                if (ok && (x == null || y == null)) ok = attr(x != null ? x : y, "as", "item()").equals("item()");
+            }
+        }
+        if (k.kind == Xslt30.C_ATTRIBUTE_SET && isYes(b, "streamable") && !isYes(a, "streamable")) ok = false;
+        if (!ok)
+        {
+            throw Xslt30Module.raise(c, a, "XTSE3070", "the signature of " + k.name.local() + " is not the same as of the component that it overrides");
+        }
+    }
+
+    /** The names of xsl:accept must be permitted for the components of the used package. */
+    // x30p_check_accepts
+    private static void checkAccepts(Compiler c, Package u)
+    {
+        for (Component t = c.s.first; t != null; t = t.next)
+        {
+            if (!isNamedComponent(t)) continue;
+            int[] v = { Xslt30.VIS_PRIVATE };
+            if (seen(c.s, u, t.kind, t.name, t.arity, v, null) != t || isParam(t)) continue;
+            for (Expose e = u.accepts; e != null; e = e.next)
+            {
+                if (rank(e, t.kind, t.name, t.arity) == 0) continue;
+                e.used = true;
+                if (e.rank < 3) continue;
+                if (acceptTable(e.visibility, v[0]) < 0)
+                {
+                    throw Xslt30Module.raise(c, e.node, "XTSE3040", t.name.local() + " is " + VISIBILITIES[v[0]]
+                                             + " in the used package and cannot be accepted as " + VISIBILITIES[e.visibility]);
+                }
+                if (overrider(c.s, u.user, u, t.kind, t.name, t.arity) != null)
+                {
+                    throw Xslt30Module.raise(c, e.node, "XTSE3051", t.name.local() + " is both accepted and overridden");
+                }
+            }
+        }
+    }
+
+    /** The same for the modes, and the names of xsl:accept must match a component. */
+    // x30p_check_accepted_modes
+    private static void checkAcceptedModes(Compiler c, Package u)
+    {
+        for (Mode m = c.s.modes; m != null; m = m.next)
+        {
+            int[] v = { Xslt30.VIS_PRIVATE };
+            if (isUnnamed(m.name) || seenMode(c.s, u, m.name, v, null) != m) continue;
+            for (Expose e = u.accepts; e != null; e = e.next)
+            {
+                if (rank(e, Xslt30.C_MODE, m.name, 0) == 0) continue;
+                e.used = true;
+                if (e.rank == 3 && acceptTable(e.visibility, v[0]) < 0)
+                {
+                    throw Xslt30Module.raise(c, e.node, "XTSE3040", "the mode " + m.name.local() + " is " + VISIBILITIES[v[0]]
+                                             + " in the used package and cannot be accepted as " + VISIBILITIES[e.visibility]);
+                }
+            }
+        }
+        for (Expose e = u.accepts; e != null; e = e.next)
+        {
+            if (e.rank == 3 && !e.used) throw Xslt30Module.raise(c, e.node, "XTSE3030", "the used package has no component " + e.local);
+        }
+    }
+
+    /** The errors that need the modes: names of xsl:expose and xsl:accept without a component, and two modes with the same name. */
+    // xml_xslt30_check_packages
+    static void checkPackages(Compiler c)
+    {
+        Stylesheet s = c.s;
+        for (Component k = s.first; k != null; k = k.next)
+        {
+            if (!isNamedComponent(k) || isParam(k)) continue;
+            for (Expose e = k.pkg.exposes; e != null; e = e.next) if (rank(e, k.kind, k.name, k.arity) != 0) e.used = true;
+        }
+        for (Mode m = s.modes; m != null; m = m.next)
+        {
+            if (m.overrides != null) continue;
+            for (Expose e = m.pkg.exposes; e != null; e = e.next) if (rank(e, Xslt30.C_MODE, m.name, 0) != 0) e.used = true;
+        }
+        for (Package p = s.top; p != null; p = p.next)
+        {
+            for (Expose e = p.exposes; e != null; e = e.next)
+            {
+                if (e.rank == 3 && !e.used) throw Xslt30Module.raise(c, e.node, "XTSE3020", "the package has no component " + e.local);
+            }
+        }
+        for (Package u = s.top.next; u != null; u = u.next) checkAcceptedModes(c, u);
+        for (Package p = s.top; p != null; p = p.next)
+        {
+            if (p.firstUsed == null) continue;
+            for (Mode m = s.modes; m != null; m = m.next)
+            {
+                int[] count = new int[1];
+                if (!isUnnamed(m.name) && seenMode(s, p, m.name, new int[1], count) != null && count[0] > 1)
+                {
+                    throw Xslt30Module.raise(c, null, "XTSE3050", "the package has two modes " + m.name.local());
+                }
+            }
+        }
+    }
+
+    /** The component that xsl:original refers to in the component that is being compiled, or null and
+        the code and message in error. */
     // xml_xslt30_original
-    static Component original(Compiler c, XmlNode node, int kind)
+    static Component original(Compiler c, int kind, String[] error)
     {
         Component k = c.component;
         if (k == null || k.overrides == null || k.kind != kind || k.original == null)
         {
-            throw Xslt30Module.raise(c, node, kind == Xslt30.C_VARIABLE ? "XPST0008" : kind == Xslt30.C_FUNCTION ? "XPST0017" : "XTSE0650",
-                                     "xsl:original is only in a component in xsl:override");
+            error[0] = kind == Xslt30.C_VARIABLE ? "XPST0008" : kind == Xslt30.C_FUNCTION ? "XPST0017" : "XTSE0650";
+            error[1] = "xsl:original is only in a component in xsl:override";
+            return null;
         }
-        if (k.original.visibility == Xslt30.VIS_ABSTRACT) throw Xslt30Module.raise(c, node, "XTSE3075", "xsl:original refers to an abstract component");
+        if (k.original.visibility == Xslt30.VIS_ABSTRACT)
+        {
+            error[0] = "XTSE3075";
+            error[1] = "xsl:original refers to an abstract component";
+            return null;
+        }
         return k.original;
     }
 }

@@ -710,6 +710,15 @@ public final class Qt3Runner
         b.append(')');
     }
 
+    /** The compiled expression or type, for tests/xslt30/ModuleText.java. */
+    public static String exprText(Expr e)
+    {
+        StringBuilder b = new StringBuilder("slots").append(e.numSlots);
+        if (e.ast != null) astNode(b, e.ast);
+        if (e.type != null) astSeqtype(b, e.type);
+        return b.toString();
+    }
+
     private static String astDetails(String expr, Settings settings)
     {
         try

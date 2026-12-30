@@ -904,3 +904,9 @@ W3C stylesheets, there is no difference.
 `Xslt30Module.java`, the first part of `Xslt30Package.java` and `Xslt30Elements.java`, whose table a script writes from `xml_xslt30.h`. `make
 test_xslt30_module` compares them with C for all W3C stylesheets and 296 own cases, there is no difference. C no longer cuts an error
 message in the middle of a character.
+
+## 2026-12-30 The XSLT 3.0 compiler in Java
+
+`Xslt30Compile.java` and the checks of `Xslt30Package.java`. `make test_xslt30_module` now also compares the compiled form with C, for all W3C
+stylesheets and 718 own cases, there is no difference. Only `fn:transform` in a static expression is left. A wrong `xsl:original` in an
+expression no longer leaks memory in C and has a line, and `XmlParser.java` gives a long text the same line as C.

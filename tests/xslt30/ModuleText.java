@@ -21,28 +21,38 @@ import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlNode;
+import org.libxmq.imp.xml.xpath31.Qt3Runner;
 import org.libxmq.imp.xml.xpath31.XPath31;
+import org.libxmq.imp.xml.xpath31.XPath31.Expr;
 import org.libxmq.imp.xml.xpath31.XPath31.HostFunction;
 import org.libxmq.imp.xml.xpath31.XPath31.Seq;
 import org.libxmq.imp.xml.xpath31.XPath31Error;
 import org.libxmq.imp.xml.xpath31.XPath31Host;
 import org.libxmq.imp.xml.xpath31.XPath31Pattern;
+import org.libxmq.imp.xml.xslt30.Xslt30.Alias;
+import org.libxmq.imp.xml.xslt30.Xslt30.Attr;
 import org.libxmq.imp.xml.xslt30.Xslt30.AttrType;
 import org.libxmq.imp.xml.xslt30.Xslt30.Compiler;
+import org.libxmq.imp.xml.xslt30.Xslt30.Component;
 import org.libxmq.imp.xml.xslt30.Xslt30.Declaration;
 import org.libxmq.imp.xml.xslt30.Xslt30.Element;
 import org.libxmq.imp.xml.xslt30.Xslt30.Expose;
+import org.libxmq.imp.xml.xslt30.Xslt30.Instr;
+import org.libxmq.imp.xml.xslt30.Xslt30.Merged;
+import org.libxmq.imp.xml.xslt30.Xslt30.Mode;
 import org.libxmq.imp.xml.xslt30.Xslt30.Name;
 import org.libxmq.imp.xml.xslt30.Xslt30.Package;
 import org.libxmq.imp.xml.xslt30.Xslt30.Part;
+import org.libxmq.imp.xml.xslt30.Xslt30.Rule;
 import org.libxmq.imp.xml.xslt30.Xslt30.Static;
 import org.libxmq.imp.xml.xslt30.Xslt30.StaticParam;
+import org.libxmq.imp.xml.xslt30.Xslt30.Stylesheet;
 
 /**
    What the first part of the XSLT 3.0 compiler makes of stylesheets as text, the same program as
    module_text.c, which describes it.
 
-     java -cp build/classes:. org.libxmq.imp.xml.xslt30.ModuleText LIST OUT
+     java -cp build/classes:. org.libxmq.imp.xml.xslt30.ModuleText [--compile] LIST OUT
 
    The groups of the list, each begins with a line G, run at the same time.
 */
@@ -226,8 +236,245 @@ public class ModuleText
         }
     }
 
+    // The compiled form //////////////////////////////////////////////////////////////////////
+
+    static boolean compile;
+
+    void writeExpr(Expr e)
+    {
+        out.append(" <");
+        writeText(Qt3Runner.exprText(e));
+        out.append('>');
+    }
+
+    void writeParts(Part[] parts)
+    {
+        if (parts == null) return;
+        for (Part p : parts)
+        {
+            out.append(" part ");
+            if (p.expr() != null) writeExpr(p.expr());
+            else writeText(p.text());
+        }
+    }
+
+    static int number(Stylesheet s, Package p)
+    {
+        int n = 0;
+        for (Package q = s.top; q != null && q != p; q = q.next) n++;
+        return p != null ? n : -1;
+    }
+
+    static int number(Stylesheet s, Mode m)
+    {
+        int n = 0;
+        for (Mode q = s.modes; q != null && q != m; q = q.next) n++;
+        return m != null ? n : -1;
+    }
+
+    void writeAttrs(Attr a)
+    {
+        for (; a != null; a = a.next)
+        {
+            out.append(" @").append(a.name);
+            if (a.qname != null) writeName(a.qname);
+            out.append(" kind ").append(a.kind).append(" word ").append(a.word).append(' ');
+            writeText(a.parts != null ? null : a.text);
+            if (a.expr != null) writeExpr(a.expr);
+            writeParts(a.parts);
+            for (int i = 0; a.names != null && i < a.names.length; i++)
+            {
+                out.append(" name ");
+                writeName(a.names[i]);
+                if (a.targets != null) out.append(' ').append(a.targets[i] != null ? a.targets[i].position : -1);
+            }
+        }
+    }
+
+    void writeInstr(Stylesheet s, Instr i, int depth)
+    {
+        beginLine("i", number++);
+        out.append(depth).append(' ').append(i.op).append(' ').append(i.uri).append(':').append(i.line).append(' ');
+        writeName(i.name);
+        if (i.prefix != null) out.append(" prefix ").append(i.prefix);
+        writeAttrs(i.attrs);
+        if (i.text != null)
+        {
+            out.append(" text ");
+            writeText(i.text);
+        }
+        writeParts(i.parts);
+        for (String[] ns : i.namespaces) out.append(" xmlns:").append(ns[0]).append('=').append(ns[1]);
+        out.append(" slot ").append(i.slot);
+        if (i.target != null) out.append(" target ").append(i.target.position);
+        if (i.mode != null) out.append(" mode ").append(number(s, i.mode));
+        if (i.isConditional) out.append(" conditional");
+        if (i.isTail) out.append(" tail");
+        if (i.parent == null || i.st != i.parent.st)
+        {
+            writeStatic(i.st);
+            out.append(' ').append(number(s, i.st.pkg));
+        }
+        endLine();
+        for (Instr n = i.first; n != null; n = n.next) writeInstr(s, n, depth + 1);
+    }
+
+    void writeComponent(Stylesheet s, Component k)
+    {
+        beginLine("k", k.position);
+        out.append(k.kind).append(' ');
+        writeName(k.name);
+        out.append(" arity ").append(k.arity).append(" precedence ").append(k.firstPrecedence).append('-').append(k.precedence)
+            .append(k.overridden ? " overridden" : "").append(" package ").append(number(s, k.pkg)).append(" visibility ").append(k.visibility)
+            .append(" overrides ").append(number(s, k.overrides)).append(" original ").append(k.original != null ? k.original.position : -1)
+            .append(" global ").append(k.global).append(" slots ").append(k.numSlots).append(" function ").append(k.function.id);
+        for (int i = 0; k.function.paramTypes != null && i < k.arity; i++)
+        {
+            if (k.function.paramTypes[i] != null) writeExpr(k.function.paramTypes[i]);
+            else out.append(" -");
+        }
+        if (k.function.resultType != null)
+        {
+            out.append(" result");
+            writeExpr(k.function.resultType);
+        }
+        if (k.value != null)
+        {
+            out.append(" value");
+            writeValue(k.value);
+        }
+        endLine();
+        if (java.util.Objects.equals(k.decl.uri, s.first.decl.uri) || FULL)
+        {
+            writeInstr(s, k.decl, 0);
+            return;
+        }
+        // Another module is included by many stylesheets, so its declaration is one line with the hash of all.
+        java.io.ByteArrayOutputStream f = file;
+        file = new java.io.ByteArrayOutputStream();
+        int first = number;
+        writeInstr(s, k.decl, 0);
+        byte[] text = file.toByteArray();
+        file = f;
+        beginLine("h", first);
+        out.append(number - first).append(' ').append(String.format("%d:%016x", text.length, hash(text, 0)));
+        endLine();
+    }
+
+    void writeModes(Stylesheet s)
+    {
+        for (Mode m = s.modes; m != null; m = m.next)
+        {
+            int n = number(s, m), decl = 0;
+            beginLine("mode", n);
+            writeName(m.name);
+            for (Merged d = s.merged; d != null && d != m.decl; d = d.next) decl++;
+            out.append(" package ").append(number(s, m.pkg)).append(" visibility ").append(m.visibility).append(" base ").append(number(s, m.base))
+                .append(" overrides ").append(number(s, m.overrides)).append(" decl ").append(m.decl != null ? decl : -1).append(" rules");
+            for (Rule r : m.rules)
+            {
+                out.append(' ').append(r.component.position).append(':').append(r.alternative).append('+').append(r.numAlternatives)
+                    .append(String.format(" %016x", Double.doubleToRawLongBits(r.priority)));
+            }
+            endLine();
+            // The index, looked up with the names of the patterns.
+            beginLine("index", n);
+            out.append("other");
+            for (int i : m.other) out.append(' ').append(i);
+            String last = null;
+            for (Rule r : m.rules)
+            {
+                for (int a = r.alternative; a < r.alternative + r.numAlternatives; a++)
+                {
+                    String name = XPath31Pattern.name(r.pattern, a);
+                    if (name == null || name.equals(last)) continue;
+                    last = name;
+                    out.append(' ').append(name);
+                    for (int i : Xslt30Compile.namedRules(m, name)) out.append(' ').append(i);
+                }
+            }
+            endLine();
+        }
+    }
+
+    void writeCompiled(Stylesheet s)
+    {
+        int n = 0;
+        beginLine("s", -1);
+        writeName(s.defaultMode);
+        out.append(" package ").append(s.isPackage ? 1 : 0).append(" components ").append(s.numComponents);
+        endLine();
+        for (Package p = s.top; p != null; p = p.next)
+        {
+            beginLine("p", n++);
+            writeText(p.name);
+            out.append(" user ").append(number(s, p.user)).append(" exposes");
+            writeExposes(p.exposes);
+            out.append(" accepts");
+            writeExposes(p.accepts);
+            for (XPath31.NamedDecimalFormat f : p.formats)
+            {
+                out.append(" format {").append(f.uri != null ? f.uri : "").append('}').append(f.local != null ? f.local : "-");
+                int[] chars = { f.format.decimalSeparator, f.format.groupingSeparator, f.format.exponentSeparator, f.format.minusSign,
+                    f.format.percent, f.format.perMille, f.format.zeroDigit, f.format.digit, f.format.patternSeparator };
+                for (int ch : chars) out.append(' ').append(Integer.toHexString(ch));
+                out.append(' ');
+                writeText(f.format.infinity);
+                writeText(f.format.nan);
+            }
+            endLine();
+        }
+        number = 0;
+        for (Component k = s.first; k != null; k = k.next) writeComponent(s, k);
+        n = 0;
+        for (Merged m = s.merged; m != null; m = m.next)
+        {
+            beginLine("merged", n++);
+            out.append(m.kind).append(' ');
+            writeName(m.name);
+            out.append(" package ").append(number(s, m.pkg));
+            writeAttrs(m.attrs);
+            endLine();
+        }
+        n = 0;
+        for (Alias a = s.aliases; a != null; a = a.next)
+        {
+            beginLine("alias", n++);
+            out.append(a.from).append(" -> ").append(a.to).append(" prefix ").append(a.prefix).append(" precedence ").append(a.precedence)
+                .append(" package ").append(number(s, a.pkg));
+            endLine();
+        }
+        writeModes(s);
+    }
+
+    void compileSheet(XmlDocument dom, Xslt30.Settings settings)
+    {
+        try
+        {
+            writeCompiled(Xslt30Compile.compile(dom, settings));
+        }
+        catch (Xslt30Error e)
+        {
+            // fn:transform in a static expression is not ported, the script leaves the stylesheet out.
+            if (e.code.equals("FOXT0004") && e.text.equals("fn:transform is not available here"))
+            {
+                beginLine("NOT_YET", -1);
+                endLine();
+                return;
+            }
+            beginLine("e", -1);
+            writeError(e);
+            endLine();
+        }
+    }
+
     void doSheet(XmlDocument dom, Xslt30.Settings settings)
     {
+        if (compile)
+        {
+            compileSheet(dom, settings);
+            return;
+        }
         Compiler c = Xslt30Module.newCompiler(settings);
         try
         {
@@ -476,8 +723,8 @@ public class ModuleText
         for (String line : lines)
         {
             String[] message = new String[1];
-            if (line.equals("T")) t.doTables();
-            if (line.equals("V")) t.doVersions();
+            if (line.equals("T") && !compile) t.doTables();
+            if (line.equals("V") && !compile) t.doVersions();
             if (line.startsWith("F ")) t.doFile(line.substring(2));
             if (line.startsWith("P "))
             {
@@ -502,9 +749,14 @@ public class ModuleText
 
     public static void main(String[] args) throws Exception
     {
+        if (args.length == 3 && args[0].equals("--compile"))
+        {
+            compile = true;
+            args = new String[] { args[1], args[2] };
+        }
         if (args.length != 2)
         {
-            System.err.println("Usage: ModuleText LIST OUT");
+            System.err.println("Usage: ModuleText [--compile] LIST OUT");
             System.exit(2);
         }
         List<List<String>> groups = new ArrayList<>();

@@ -47,7 +47,7 @@ public final class XPath31Format
     /** The zero of the digit family of the code point (category Nd), or 0 when it is not a
         decimal digit. */
     // xp3_digit_zero
-    static int digitZero(int cp)
+    public static int digitZero(int cp)
     {
         // Every range of Nd is made of whole digit families, each starts with its zero.
         int lo = 0, hi = ND.length / 2;

@@ -260,16 +260,27 @@ final class Xslt30Module
         return settings;
     }
 
+    /** Raise the error of an xsl:original in the expression. */
+    // x30_check_original
+    private static void checkOriginal(Compiler c, XmlNode node)
+    {
+        if (c.originalError != null) throw raise(c, node, c.originalError[0], c.originalError[1]);
+    }
+
     /** Compile an expression, or a sequence type. */
     // xml_xslt30_expr
     static Expr expr(Compiler c, XmlNode node, Static st, String text, boolean type)
     {
+        c.originalError = null;
         try
         {
-            return type ? XPath31.compileType(text, settings(st)) : XPath31.compile(text, settings(st));
+            Expr e = type ? XPath31.compileType(text, settings(st)) : XPath31.compile(text, settings(st));
+            checkOriginal(c, node);
+            return e;
         }
         catch (XPath31Error e)
         {
+            checkOriginal(c, node);
             throw raise(c, node, e.notImplemented ? "" : e.code,
                         e.text + " in " + (type ? "the type" : "the expression") + " \"" + XPath31.cutBytes(text, 200) + "\"");
         }
@@ -282,6 +293,7 @@ final class Xslt30Module
         XPath31Error error = null;
         c.inPattern = true;
         c.patternError = null;
+        c.originalError = null;
         try
         {
             e = XPath31Pattern.compilePattern(text, settings(st));
@@ -291,6 +303,7 @@ final class Xslt30Module
             error = x;
         }
         c.inPattern = false;
+        checkOriginal(c, node);
         String cut = XPath31.cutBytes(text, 200);
         if (c.patternError != null) throw raise(c, node, c.patternError, "the function cannot be called in the pattern \"" + cut + "\"");
         if (e == null)
@@ -793,6 +806,15 @@ final class Xslt30Module
         return best;
     }
 
+    /** What xsl:original in an expression refers to, null and c.originalError when it is not there. */
+    private static Component findOriginal(Compiler c, int kind)
+    {
+        String[] error = new String[2];
+        Component k = Xslt30Package.original(c, kind, error);
+        if (k == null) c.originalError = error;
+        return k;
+    }
+
     /** The variables and functions that the expressions of a package see. */
     private static final class PackageNames implements XPath31.Names
     {
@@ -818,7 +840,7 @@ final class Xslt30Module
             }
             for (Local l = c.scope; l != null; l = l.outer()) if (l.name().equals(name)) return l.slot() << 1;
             Component g;
-            if (Xslt30.XSL_NS.equals(uri) && local.equals("original")) g = Xslt30Package.original(c, null, Xslt30.C_VARIABLE);
+            if (Xslt30.XSL_NS.equals(uri) && local.equals("original")) g = findOriginal(c, Xslt30.C_VARIABLE);
             else g = Xslt30Package.bind(c.s, pkg, Xslt30.C_VARIABLE, name, 0);
             // A global variable is not in scope in its own declaration.
             return g == null || g == c.component ? -1 : g.global << 1 | 1;
@@ -836,8 +858,8 @@ final class Xslt30Module
             Component f;
             if (uri.equals(Xslt30.XSL_NS) && local.equals("original"))
             {
-                f = Xslt30Package.original(c, null, Xslt30.C_FUNCTION);
-                if (f.arity != arity) return null;
+                f = findOriginal(c, Xslt30.C_FUNCTION);
+                if (f == null || f.arity != arity) return null;
             }
             else f = Xslt30Package.bind(c.s, pkg, Xslt30.C_FUNCTION, new Name(uri, local), arity);
             return f != null ? f.function : null;
