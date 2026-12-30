@@ -1537,7 +1537,7 @@ public final class XmlParser
             }
             if (eof())
             {
-                String head = s.substring(content_start, Math.min(s.length(), content_start + 50));
+                String head = first_bytes(content_start, s.length(), 50);
                 throw fatal("Comment not terminated \n<!--" + head, start);
             }
             if (cur() == '-' && nxt(1) == '-')
@@ -1546,7 +1546,7 @@ public final class XmlParser
                 {
                     break;
                 }
-                String head = s.substring(content_start, Math.min(i, content_start + 50));
+                String head = first_bytes(content_start, i, 50);
                 throw fatal("Double hyphen within comment: <!--" + head, i);
             }
             i++;
@@ -1609,6 +1609,21 @@ public final class XmlParser
         else node_.appendRaw(pi);
     }
 
+    /** The text from start and at most to end, cut to max bytes in UTF-8 for a message. The C version
+        also cuts inside a character, this at the character before. */
+    String first_bytes(int start, int end, int max)
+    {
+        int k = start;
+        for (int bytes = 0; k < end; )
+        {
+            int cp = s.codePointAt(k);
+            bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+            if (bytes > max) break;
+            k += Character.charCount(cp);
+        }
+        return s.substring(start, k);
+    }
+
     void parse_cdata() throws XmlParseException
     {
         int start = i;
@@ -1616,7 +1631,7 @@ public final class XmlParser
         int end = s.indexOf("]]>", i);
         if (end < 0)
         {
-            String head = s.substring(i, Math.min(s.length(), i + 50));
+            String head = first_bytes(i, s.length(), 50);
             throw fatal("CData section not finished\n" + head, start);
         }
         String content = s.substring(i, end);
