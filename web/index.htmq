@@ -48,7 +48,7 @@ html(lang = en)
                              because all intended whitespace is quoted.'
                         p = 'xmq is the cli command that links to libxmq and offers a convenient
                              user interface to the library functions.'
-                        p = 'libxmq is a fork of libxml2/libxslt including support for xpath3.1/xsl3
+                        p = 'libxmq is contains a fork of libxml2/libxslt (upgraded to xpath3.1/xsl3)
                              that also implements reading/writing xmq/htmq/json and IXML parsing.
                              It exists as a C-library, Java library and as a wasm npm package.'
                         p = 'IXML is a grammar language supported by libxmq with which you can parse

@@ -45,23 +45,6 @@ html(lang = en)
                     details(class = fold)
                     {
                         summary {
-                            h3 = 'the front page as htmq'
-                            span(class = teaser) = 'index.htmq: The html of the front page of this site, written as htmq.'
-                        }
-                        div(class = body) {
-                            div(class = demo) { div {
-                                &EX_index_htmq;
-                            } }
-                            p(class = foldlinks) {
-                                a(href = resources/index.htmq_xmq.html) = 'Open as a page'
-                                ' · '
-                                a(href = resources/index.htmq_xml.html) = 'Show the original'
-                            }
-                        }
-                    }
-                    details(class = fold)
-                    {
-                        summary {
                             h3 = 'maven pom'
                             span(class = teaser) = 'pom.xml: A maven project file for a spring boot application.'
                         }
@@ -107,6 +90,23 @@ html(lang = en)
                                 a(href = resources/diagonal.svg_xmq.html) = 'Open as a page'
                                 ' · '
                                 a(href = resources/diagonal.svg_xml.html) = 'Show the original'
+                            }
+                        }
+                    }
+                    details(class = fold)
+                    {
+                        summary {
+                            h3 = 'the front page as htmq'
+                            span(class = teaser) = 'index.htmq: The html of the front page of this site, written as htmq.'
+                        }
+                        div(class = body) {
+                            div(class = demo) { div {
+                                &EX_index_htmq;
+                            } }
+                            p(class = foldlinks) {
+                                a(href = resources/index.htmq_xmq.html) = 'Open as a page'
+                                ' · '
+                                a(href = resources/index.htmq_xml.html) = 'Show the original'
                             }
                         }
                     }
