@@ -1,0 +1,13 @@
+<!-- libxmq - Copyright (C) 2026 Fredrik Öhrström (spdx: MIT) -->
+<o:serialization-parameters xmlns:o="http://www.w3.org/2010/xslt-xquery-serialization" xmlns:p="urn:p" xmlns="urn:u" xmlns:v="urn:vendor">
+  <v:method value="ignored"/>
+  <o:method value="xml"/>
+  <o:omit-xml-declaration value="yes"/>
+  <o:indent value=" no "/>
+  <o:cdata-section-elements value="p:a b"/>
+  <o:item-separator value=" | "/>
+  <o:use-character-maps>
+    <o:character-map character="x" map-string="[it's]"/>
+    <o:character-map character="'" map-string="&lt;"/>
+  </o:use-character-maps>
+</o:serialization-parameters>

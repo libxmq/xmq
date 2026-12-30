@@ -2,16 +2,25 @@
 
 package org.libxmq.imp.xml.xslt30;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
+import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlNode;
+import org.libxmq.imp.xml.XmlNs;
+import org.libxmq.imp.xml.XmlUri;
+import org.libxmq.imp.xml.xpath31.XPath31;
 import org.libxmq.imp.xml.xpath31.XPath31.Seq;
+import org.libxmq.imp.xml.xpath31.XPath31Decimal;
 import org.libxmq.imp.xml.xpath31.XPath31Error;
 import org.libxmq.imp.xml.xpath31.XPath31Host;
 import org.libxmq.imp.xml.xslt30.Xslt30.Attr;
+import org.libxmq.imp.xml.xslt30.Xslt30.AttrType;
 import org.libxmq.imp.xml.xslt30.Xslt30.Building;
 import org.libxmq.imp.xml.xslt30.Xslt30.Component;
 import org.libxmq.imp.xml.xslt30.Xslt30.Instr;
@@ -21,6 +30,8 @@ import org.libxmq.imp.xml.xslt30.Xslt30.Out;
 import org.libxmq.imp.xml.xslt30.Xslt30.Package;
 import org.libxmq.imp.xml.xslt30.Xslt30.Result;
 import org.libxmq.imp.xml.xslt30.Xslt30.Run;
+import org.libxmq.imp.xml.xslt30.Xslt30.State;
+import org.libxmq.imp.xml.xslt30.Xslt30.Static;
 import org.libxmq.imp.xml.xslt30.Xslt30.Stylesheet;
 
 /**
@@ -30,11 +41,12 @@ import org.libxmq.imp.xml.xslt30.Xslt30.Stylesheet;
  *
  * <p>Nothing is written here. The results are kept until the transform has succeeded, then the caller gets
  * them all. So xsl:try can undo a result, and a transform that fails leaves no files.
- *
- * <p>The attribute parameter-document, xsl:result-document and the encodings are not ported yet.
  */
 final class Xslt30Output
 {
+    // X30_OUTPUT_NS
+    private static final String OUTPUT_NS = "http://www.w3.org/2010/xslt-xquery-serialization";
+
     private Xslt30Output()
     {
     }
@@ -187,14 +199,12 @@ final class Xslt30Output
         return t.append(" }").toString();
     }
 
-    /** The result as text. */
-    // xml_xslt30_serialize
-    static String serialize(Run r, Result result)
+    // x30_serialize
+    private static String serialize(String options, XPath31.Ctx ctx, Seq v)
     {
-        String options = options(r, result);
         try
         {
-            return XPath31Host.serialize(r.ctx, result.value, options);
+            return XPath31Host.serialize(ctx, v, options);
         }
         catch (XPath31Error e)
         {
@@ -202,13 +212,265 @@ final class Xslt30Output
         }
     }
 
+    /** The result as text. */
+    // xml_xslt30_serialize
+    static String serialize(Run r, Result result)
+    {
+        return serialize(options(r, result), r.ctx, result.value);
+    }
+
+    /** A document as text, with the parameters that options gave. */
+    // xml_xslt30_serialize_document
+    static String serializeDocument(String options, XmlNode document)
+    {
+        XPath31.Ctx ctx = XPath31Host.newContext(new XPath31.Settings(), null);
+        Seq v = new Seq();
+        XPath31Host.addNode(v, document);
+        return serialize(options, ctx, v);
+    }
+
+    /** Append n bytes of u. */
+    // x30_put_unit
+    private static void putUnit(ByteArrayOutputStream p, int u, int n, boolean big)
+    {
+        for (int i = 0; i < n; i++) p.write(u >>> 8 * (big ? n - 1 - i : i));
+    }
+
+    /** The text in an encoding that the serializer has accepted. UTF-16 and UTF-32 are little endian with
+        a byte order mark, when their name does not say what they are. */
+    // xml_xslt30_encode
+    static byte[] encode(String text, String encoding)
+    {
+        int max = XPath31Host.encodingMax(encoding);
+        int width = encoding.contains("16") ? 2 : encoding.contains("32") ? 4 : 1;
+        if (max == 0x10FFFF && width == 1) return text.getBytes(StandardCharsets.UTF_8);
+        if (max != 0x10FFFF) width = 1;
+        int end = encoding.length();
+        String order = end > 2 ? encoding.substring(end - 2) : "";
+        boolean big = order.equalsIgnoreCase("be"), little = order.equalsIgnoreCase("le");
+        ByteArrayOutputStream p = new ByteArrayOutputStream(width * text.length() + 4);
+        if (width > 1 && !big && !little && !text.isEmpty() && text.charAt(0) != '\uFEFF') putUnit(p, 0xFEFF, width, false);
+        for (int i = 0, c; i < text.length(); i += Character.charCount(c))
+        {
+            c = text.codePointAt(i);
+            if (width == 2 && c >= 0x10000)
+            {
+                putUnit(p, Character.highSurrogate(c), 2, big);
+                putUnit(p, Character.lowSurrogate(c), 2, big);
+            }
+            else putUnit(p, c, width, big);
+        }
+        return p.toByteArray();
+    }
+
+    // The serialization parameters ///////////////////////////////////////////////////////////
+
+    /** The definition with the name, null when there is none. */
+    // x30_named_output
+    private static Merged namedOutput(Run r, Package p, Name name)
+    {
+        for (Merged m = r.s.merged; m != null; m = m.next)
+        {
+            if (m.kind == Xslt30.C_OUTPUT && m.name.local() != null && m.pkg == p && m.name.equals(name)) return m;
+        }
+        return null;
+    }
+
+    // x30_bad_parameter
+    private static Xslt30Error badParameter(Run r, Attr a, String expected)
+    {
+        throw Xslt30Run.fail(r, "XTDE0030", "the value \"" + XPath31.cutBytes(a.text, 100) + "\" of the attribute " + a.name + " is not " + expected);
+    }
+
+    /** A name in a text that is known when the stylesheet runs, with the prefixes of the instruction. */
+    private static Name runtimeName(Run r, Instr i, String s, String defaultUri, String code)
+    {
+        Static before = r.c.staticSt;
+        r.c.staticSt = i.st;
+        try
+        {
+            return Xslt30Module.runtimeName(r.c, s, defaultUri, code);
+        }
+        finally
+        {
+            r.c.staticSt = before;
+        }
+    }
+
+    /** The names of a.text. Their prefixes are declared by the element of a parameter document, or
+        when that is null by the instruction. */
+    // x30_parameter_names
+    private static void parameterNames(Run r, Instr i, XmlNode element, Attr a, boolean useDefault)
+    {
+        List<Name> names = new ArrayList<>();
+        int[] p = { 0 };
+        for (String t = Xslt30Module.token(a.text, p); t != null; t = Xslt30Module.token(a.text, p))
+        {
+            if (element != null && !t.startsWith("Q{"))
+            {
+                int colon = t.indexOf(':');
+                XmlNs ns = colon >= 0 || useDefault ? XmlDomApi.nsLookupPrefix(element, colon >= 0 ? t.substring(0, colon) : null) : null;
+                String uri = ns != null ? XmlDomApi.nsHref(ns) : null;
+                names.add(new Name(uri != null && !uri.isEmpty() ? uri : null, t.substring(colon + 1)));
+                continue;
+            }
+            try
+            {
+                names.add(runtimeName(r, i, t, useDefault ? i.st.defaultNs : null, "XTDE0030"));
+            }
+            catch (XPath31Error e)
+            {
+                throw badParameter(r, a, "a name with a declared prefix");
+            }
+        }
+        a.names = names.toArray(new Name[0]);
+    }
+
+    /** The names of the first and then those of the second, which can be null. */
+    private static Name[] join(Name[] first, Name[] second)
+    {
+        List<Name> all = new ArrayList<>();
+        if (first != null) all.addAll(Arrays.asList(first));
+        if (second != null) all.addAll(Arrays.asList(second));
+        return all.toArray(new Name[0]);
+    }
+
+    /** Set a parameter of m from a text that is known when the stylesheet runs. */
+    // x30_set_parameter
+    private static void setParameter(Run r, Merged m, Instr i, XmlNode element, String name, String text)
+    {
+        AttrType type = Xslt30Elements.findAttr(Xslt30Elements.element(Xslt30Tables.OUTPUT), name);
+        if (type == null) return;
+        Attr a = new Attr();
+        a.name = name;
+        a.kind = type.kind;
+        a.text = type.kind == Xslt30.V_STRING ? text : Xslt30Module.trim(text);
+        a.word = -1;
+        Attr old = outputAttr(m, name);
+        switch (type.kind)
+        {
+        case Xslt30.V_BOOL: case Xslt30.V_BOOLOMIT:
+            a.word = type.kind == Xslt30.V_BOOLOMIT && a.text.equals("omit") ? 2 : Xslt30Module.bool(a.text);
+            if (a.word < 0) throw badParameter(r, a, "yes or no");
+            break;
+        case Xslt30.V_METHOD:
+            a.word = METHODS.indexOf(a.text);
+            if (a.word >= 0) break;
+            parameterNames(r, i, element, a, false);
+            if (a.names.length != 1 || a.names[0].uri() == null) throw badParameter(r, a, "an output method");
+            break;
+        case Xslt30.V_DECIMAL:
+            if (XPath31Decimal.parse(a.text, false, new XPath31Decimal.Dec[1]) != XPath31Decimal.DEC_OK) throw badParameter(r, a, "a decimal number");
+            break;
+        case Xslt30.V_QNAMES:
+            parameterNames(r, i, element, a, true);
+            // Both those of xsl:output and of xsl:result-document.
+            if (element == null && old != null) a.names = join(old.names, a.names);
+            break;
+        default:
+            break;
+        }
+        // It takes the place of the old one, or is the last one.
+        Attr before = null;
+        for (Attr x = m.attrs; x != null && x != old; x = x.next) before = x;
+        a.next = old != null ? old.next : null;
+        if (before != null) before.next = a;
+        else m.attrs = a;
+    }
+
+    /** The string value of the attribute, empty when there is none. */
+    private static String attrValue(XmlNode n, String name)
+    {
+        XmlAttr a = XmlDomApi.nodeGetAttr(n, name, null);
+        return a != null ? XmlDomApi.nodeStringValue(XmlDomApi.attrNode(a)) : "";
+    }
+
+    /** The character maps of a parameter document replace the others. */
+    // x30_set_characters
+    private static void setCharacters(Run r, Merged m, XmlNode element)
+    {
+        StringBuilder t = new StringBuilder("map { ");
+        boolean isFirst = true;
+        for (XmlNode n = XmlDomApi.nodeFirstChild(element); n != null; n = XmlDomApi.nodeNext(n))
+        {
+            if (XmlDomApi.nodeKind(n) != XmlDomApi.ELEMENT) continue;
+            if (!isFirst) t.append(", ");
+            isFirst = false;
+            putString(t, attrValue(n, "character"));
+            t.append(": ");
+            putString(t, attrValue(n, "map-string"));
+        }
+        t.append(" }");
+        setParameter(r, m, null, element, "use-character-maps", "");
+        Attr a = outputAttr(m, "use-character-maps");
+        a.kind = Xslt30.V_EXPR;
+        a.text = t.toString();
+    }
+
+    /** Set the parameters that the document of the attribute parameter-document has. When there is no
+        such document the attribute is ignored. */
+    // x30_parameter_document
+    private static void parameterDocument(Run r, Merged m, String base)
+    {
+        Attr a = outputAttr(m, "parameter-document");
+        if (a == null) return;
+        XmlNode n;
+        try
+        {
+            n = XPath31Host.document(r.ctx, a.text, base);
+        }
+        catch (XPath31Error e)
+        {
+            // The same code is used for a file that is not there.
+            if (e.text.contains("not well-formed")) throw Xslt30Run.rethrow(r, e);
+            return;
+        }
+        n = XmlDomApi.nodeFirstChild(n);
+        while (n != null && XmlDomApi.nodeKind(n) != XmlDomApi.ELEMENT) n = XmlDomApi.nodeNext(n);
+        try
+        {
+            XPath31Host.checkParameters(r.ctx, n);
+        }
+        catch (XPath31Error e)
+        {
+            throw Xslt30Run.rethrow(r, e);
+        }
+        for (n = XmlDomApi.nodeFirstChild(n); n != null; n = XmlDomApi.nodeNext(n))
+        {
+            if (XmlDomApi.nodeKind(n) != XmlDomApi.ELEMENT || !OUTPUT_NS.equals(XmlDomApi.nodeNsUri(n))) continue;
+            if (XmlDomApi.nodeName(n).equals("use-character-maps")) setCharacters(r, m, n);
+            else setParameter(r, m, null, n, XmlDomApi.nodeName(n), attrValue(n, "value"));
+        }
+    }
+
+    /** A copy of the definition that can be changed. */
+    // x30_copy_output
+    private static Merged copyOutput(Merged from, Package p)
+    {
+        Merged m = new Merged();
+        m.kind = Xslt30.C_OUTPUT;
+        m.pkg = p;
+        Attr last = null;
+        for (Attr a = from != null ? from.attrs : null; a != null; a = a.next)
+        {
+            Attr copy = a.copy();
+            copy.next = null;
+            if (last != null) last.next = copy;
+            else m.attrs = copy;
+            last = copy;
+        }
+        return m;
+    }
+
     /** The parameters of the unnamed xsl:output, with those of its parameter-document. */
     // xml_xslt30_principal_output
     static Merged principalOutput(Run r)
     {
         Merged m = unnamedOutput(r.s, r.s.top);
-        if (outputAttr(m, "parameter-document") != null) throw Xslt30Run.notPorted(r);
-        return m;
+        if (outputAttr(m, "parameter-document") == null) return m;
+        Merged copy = copyOutput(m, r.s.top);
+        parameterDocument(r, copy, null);
+        return copy;
     }
 
     // Making the results /////////////////////////////////////////////////////////////////////
@@ -253,6 +515,84 @@ final class Xslt30Output
     private static void checkNotRead(Run r, String uri)
     {
         if (uri != null && XPath31Host.hasRead(r.ctx, uri)) throw Xslt30Run.fail(r, "XTDE1500", "the document " + uri + " is both read and written");
+    }
+
+    /** The URI of the attribute href. Characters that a URI cannot have, eg a space, are escaped. */
+    // x30_output_uri
+    private static String outputUri(Run r, String href)
+    {
+        String base = r.start.baseOutputUri;
+        if (href.isEmpty()) return base;
+        int[] error = { 0 };
+        String uri = XmlUri.buildSafe(href, base, error);
+        if (error[0] == 0 && uri != null) return uri;
+        String escaped = XmlUri.escapeStr(href, ":/.?,#@!$&()*+;=~'");
+        uri = escaped != null ? XmlUri.buildSafe(escaped, base, error) : null;
+        if (error[0] != 0 || uri == null) throw Xslt30Run.fail(r, "XTDE0030", "\"" + XPath31.cutBytes(href, 200) + "\" is not a uri");
+        return uri;
+    }
+
+    // xml_xslt30_result_document
+    static void resultDocument(Run r, Instr i)
+    {
+        if (r.d.inTemporary()) throw Xslt30Run.fail(r, "XTDE1480", "xsl:result-document is not allowed in a variable, a function or a sort key");
+        State before = r.save();
+
+        String format = Xslt30Run.avtWord(r, i, "format", null);
+        Merged from = unnamedOutput(r.s, i.st.pkg);
+        if (format != null)
+        {
+            Name name;
+            try
+            {
+                name = runtimeName(r, i, format, null, "XTDE1460");
+            }
+            catch (XPath31Error e)
+            {
+                throw Xslt30Run.rethrow(r, e);
+            }
+            from = namedOutput(r, i.st.pkg, name);
+            if (from == null) throw Xslt30Run.fail(r, "XTDE1460", "there is no output definition " + XPath31.cutBytes(format, 100));
+        }
+        Merged output = copyOutput(from, i.st.pkg);
+        for (Attr a = i.attrs; a != null; a = a.next)
+        {
+            if (a.name.equals("use-character-maps"))
+            {
+                Attr old = outputAttr(output, a.name);
+                setParameter(r, output, i, null, a.name, "");
+                // The last map wins.
+                outputAttr(output, a.name).names = join(old != null ? old.names : null, a.names);
+                continue;
+            }
+            String name = a.name.equals("output-version") ? "version" : a.name;
+            // The names that are not serialization parameters are ignored.
+            setParameter(r, output, i, null, name, Xslt30Run.avt(r, i, a.name, ""));
+        }
+        parameterDocument(r, output, i.st.xpath.baseUri);
+
+        Result result = new Result();
+        result.uri = outputUri(r, Xslt30Run.avtWord(r, i, "href", ""));
+        result.output = output;
+        result.at = i;
+        result.next = r.results;
+        for (Result o = r.results; o != null; o = o.next)
+        {
+            if (Objects.equals(o.uri, result.uri))
+            {
+                throw Xslt30Run.fail(r, "XTDE1490", "there are two results for " + (result.uri != null ? result.uri : "the principal output"));
+            }
+        }
+        checkNotRead(r, result.uri);
+        r.results = result;
+        r.d.outputUri = result.uri;
+
+        Building b = openResult(r, output, false);
+        if (b.out.parent != null && result.uri != null) XmlDomApi.nodeSetUserData(b.out.parent, result.uri);
+        Xslt30Run.sequence(r, i.first, b.out);
+        r.c.at = i;
+        result.value = closeResult(r, b);
+        r.d = before;
     }
 
     /** Whether there is nothing in the result, so that there is no result tree for it. */

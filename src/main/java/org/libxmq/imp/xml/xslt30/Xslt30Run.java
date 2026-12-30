@@ -1243,9 +1243,12 @@ final class Xslt30Run
             return;
         case Xslt30Tables.FOR_EACH_GROUP: case Xslt30Tables.ANALYZE_STRING: case Xslt30Tables.NUMBER: case Xslt30Tables.ITERATE:
         case Xslt30Tables.BREAK: case Xslt30Tables.NEXT_ITERATION: case Xslt30Tables.TRY: case Xslt30Tables.WHERE_POPULATED:
-        case Xslt30Tables.MAP: case Xslt30Tables.MAP_ENTRY: case Xslt30Tables.SOURCE_DOCUMENT: case Xslt30Tables.RESULT_DOCUMENT:
+        case Xslt30Tables.MAP: case Xslt30Tables.MAP_ENTRY: case Xslt30Tables.SOURCE_DOCUMENT:
         case Xslt30Tables.MERGE: case Xslt30Tables.EVALUATE:
             throw notPorted(r);
+        case Xslt30Tables.RESULT_DOCUMENT:
+            Xslt30Output.resultDocument(r, i);
+            return;
         case Xslt30Tables.FORK:
             // The branches run one after the other.
             sequence(r, i.first, o);

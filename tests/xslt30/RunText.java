@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.Map;
 
 import org.libxmq.imp.xml.XmlDocument;
@@ -33,11 +34,12 @@ public class RunText
     }
 
     /** The messages in [], then the results, or the error code. */
-    private static String run(XmlDocument sheet, XmlDocument source, Xslt30.Settings settings)
+    private static String run(XmlDocument sheet, XmlDocument source, Xslt30.Settings settings, Map<String, String> documents)
     {
         StringBuilder out = new StringBuilder();
         Xslt30.Start start = new Xslt30.Start();
         start.source = source;
+        documents.forEach((uri, file) -> start.xpath.addResource(uri, file));
         if (source == null)
         {
             start.templateUri = Xslt30.XSL_NS;
@@ -77,9 +79,19 @@ public class RunText
         return out.toString();
     }
 
+    private static void check(String name, String expected, String got)
+    {
+        if (got.equals(expected)) passed_++;
+        else
+        {
+            failed_++;
+            System.out.println("ERROR: " + name + "\nexpected " + expected + "\ngot      " + got);
+        }
+    }
+
     private static void runFile(String file) throws IOException
     {
-        Map<String, String> modules = new HashMap<>();
+        Map<String, String> modules = new HashMap<>(), documents = new HashMap<>();
         Xslt30.Settings settings = new Xslt30.Settings();
         String source = null;
         for (String line : Files.readString(Path.of(file)).split("\n"))
@@ -88,6 +100,11 @@ public class RunText
             if (line.isEmpty() || line.startsWith("#")) continue;
             if (f[0].equals("module")) modules.putIfAbsent(f[1], line.split("\t", 3)[2]);
             else if (f[0].equals("package")) settings.packages.add(ModuleText.parse(f[2], "file:///test/" + f[1]));
+            else if (f[0].equals("document")) documents.put("file:///test/" + f[1], f[2]);
+            else if (f[0].equals("encode") && f.length == 4)
+            {
+                check("encode " + f[1], f[2], HexFormat.of().formatHex(Xslt30Output.encode(f[3], f[1])));
+            }
             else if (f[0].equals("source")) source = f[1].equals("none") ? null : line.split("\t", 2)[1];
             else if (f[0].equals("param"))
             {
@@ -107,19 +124,15 @@ public class RunText
                 String got;
                 try
                 {
-                    got = run(ModuleText.parse(f[3], "file:///test/main"), source != null ? ModuleText.parse(source, "file:///test/source") : null, settings);
-                    if (got.equals(f[2])) passed_++;
-                    else
-                    {
-                        failed_++;
-                        System.out.println("ERROR: " + f[1] + "\nexpected " + f[2] + "\ngot      " + got);
-                    }
+                    got = run(ModuleText.parse(f[3], "file:///test/main"), source != null ? ModuleText.parse(source, "file:///test/source") : null, settings, documents);
+                    check(f[1], f[2], got);
                 }
                 catch (Xslt30Error e)
                 {
                     notYet_++;
                 }
                 modules = new HashMap<>();
+                documents = new HashMap<>();
                 settings = new Xslt30.Settings();
             }
             else throw new IOException("cannot read the line " + line);

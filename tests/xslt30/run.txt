@@ -8,6 +8,8 @@
 #                              template xsl:initial-template is called
 #   run NAME EXPECTED BODY     EXPECTED is the messages in [], and the serialized result with
 #                              newlines as \n, or an error code
+#   document NAME FILE         a document that the next case can read
+#   encode ENCODING HEX TEXT   the bytes of the text in the encoding
 #
 # The fields are separated by tabs. The bodies are written as in static.txt. Assertions are on.
 source	=doc(id=1){a(n=1)=x a(n=2)=y b{a(n=3)=z}}
@@ -393,3 +395,127 @@ source	none
 run	no_inherit_twice	<o xmlns:p="http://p"><n xmlns:p=""><i/></n></o>1	xsl:output(omit-xml-declaration=yes version=1.1 undeclare-prefixes=yes) xsl:template(name=xsl:initial-template){xsl:variable(name=v){xsl:element(name=o inherit-namespaces=no){xsl:namespace(name=p)=http://p xsl:element(name=n inherit-namespaces=no){xsl:element(name=i)}}} xsl:copy-of(select='$v') xsl:value-of(select='count(in-scope-prefixes($v/o/n/i))')}
 run	empty_atomic_and_attribute	<o a="1">2</o>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template){o(xsl:exclude-result-prefixes='xs f e'){xsl:sequence(select="''") xsl:attribute(name=a)=1 xsl:sequence(select=2)}}
 run	error_code_in_catch	[no] http://x no	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template){xsl:try{xsl:message(terminate=yes error-code='Q{{http://x}}y')=no xsl:catch{xsl:value-of(select='namespace-uri-from-QName($e:code), $e:value' xmlns:e=http://www.w3.org/2005/xqt-errors)}}}
+
+# The output: parameter documents, the parameters of xsl:result-document, character maps.
+source	none
+document	all	tests/xslt30/documents/all.xml
+run	parameter_document	<p:r xmlns:p="urn:p"><p:a><![CDATA[<x]]></p:a><b xmlns="urn:u"><![CDATA[<]]></b><b>&lt;[it's]</b>it<s [it's]</p:r>	xsl:output(parameter-document=all) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){p:r(xmlns:p=urn:p){p:a='<x' b(xmlns=urn:u)='<' b='<x' xsl:text="it's x"}}
+document	all	tests/xslt30/documents/all.xml
+run	parameter_document_items	1 | 2 | [it's]	xsl:output(parameter-document=all build-tree=no) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:sequence(select="1,2,'x'")}
+run	parameter_document_missing	<r/>	xsl:output(parameter-document=all omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r}
+document	bad	tests/xslt30/documents/bad.xml
+run	parameter_document_bad	SEPM0017	xsl:output(parameter-document=bad) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r}
+document	other	tests/xslt30/documents/other.xml
+run	parameter_document_other	SEPM0017	xsl:output(parameter-document=other) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r}
+document	broken	tests/xslt30/documents/broken.xml
+run	parameter_document_broken	FODC0002	xsl:output(parameter-document=broken) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r}
+document	nomaps	tests/xslt30/documents/nomaps.xml
+run	parameter_document_over_map	xy	xsl:character-map(name=m){xsl:output-character(character=x string=1)} xsl:output(method=text use-character-maps=m parameter-document=nomaps) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:text=xy}
+document	all	tests/xslt30/documents/all.xml
+run	parameter_document_wins	<r><c>&lt;</c><b xmlns="urn:u"><![CDATA[<]]></b></r>	xsl:output(cdata-section-elements=c indent=yes parameter-document=all method=html) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r{c='<' b(xmlns=urn:u)='<'}}
+document	all	tests/xslt30/documents/all.xml
+run	parameter_document_result	<r/> {b}<p:r xmlns:p="urn:p"><c>&lt;</c><p:a><![CDATA[<x]]></p:a></p:r>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b parameter-document='{"all"}' cdata-section-elements=c){p:r(xmlns:p=urn:p){c='<' p:a='<x'}}}
+document	bad	tests/xslt30/documents/bad.xml
+run	parameter_document_result_bad	SEPM0017	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b parameter-document=bad){r}}
+document	all	tests/xslt30/documents/all.xml
+run	parameter_document_named	<r/> {b}<p:r xmlns:p="urn:p"><p:a><![CDATA[<x]]></p:a></p:r>	xsl:output(omit-xml-declaration=yes) xsl:output(name=f parameter-document=all) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b format=f){p:r(xmlns:p=urn:p){p:a='<x'}}}
+document	bad	tests/xslt30/documents/bad.xml
+run	parameter_document_named_unused	<r/>	xsl:output(omit-xml-declaration=yes) xsl:output(name=f parameter-document=bad) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r}
+document	all	tests/xslt30/documents/all.xml
+run	parameter_document_read	XTDE1500	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href='file:///test/all' parameter-document=all){r}}
+run	result_document_version	XTDE0160	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b version=1.1 undeclare-prefixes=yes){xsl:element(name=a){xsl:element(name=p:b namespace=urn:p)}}}
+run	result_document_output_version	<r/> {b}<?xml version="1.1" encoding="UTF-8"?><a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b output-version=1.1 omit-xml-declaration=no){a}}
+run	result_document_html_version	<r/> {b}<html><head></head><br></html>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=html output-version=4.0 indent=no include-content-type=no){html{head br}}}
+run	result_document_html_version_text	<r/> {b}SESU0013	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=html output-version='{"x"}' indent=no){html{br}}}
+run	result_document_html_version_both	<r/> {b}<!DOCTYPE html><html><br></html>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=html output-version=4 html-version=5 indent=no){html{br}}}
+run	result_document_decimal_bad	XTDE0030	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b html-version='{"5x"}'){a}}
+run	result_document_decimal_space	<r/> {b}<!DOCTYPE html><html><br></html>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=html indent=no html-version='{" 5.0 "}'){html{br}}}
+run	result_document_omit_standalone	<r/> {b}<?xml version="1.0" encoding="UTF-8"?><a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b standalone='{"omit"}' omit-xml-declaration=no){a}}
+run	result_document_omit_indent	XTDE0030	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b indent='{"omit"}'){a}}
+run	result_document_bool_space	<r/> {b}<a>\n  <b/>\n</a>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b indent='{" 1 "}'){a{b}}}
+run	result_document_cdata_prefix	<r/> {b}<a><f:a xmlns:f="http://f"><![CDATA[<]]></f:a><c><![CDATA[<]]></c><a>&lt;</a></a>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b cdata-section-elements='f:a c'){a{f:a(xmlns:f=http://f)='<' c='<' a='<'}}}
+run	result_document_cdata_names	<r/> {b}<r><f:a xmlns:f="http://f"><![CDATA[<]]></f:a><b xmlns="urn:z"><![CDATA[<]]></b><c><![CDATA[<]]></c><b>&lt;</b></r>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b cdata-section-elements='{"f:a  Q{urn:z}b c"}'){r{f:a(xmlns:f=http://f)='<' b(xmlns=urn:z)='<' c='<' b='<'}}}
+run	result_document_cdata_brace	<r/> {b}<b xmlns="urn:z"><![CDATA[<]]></b><b>&lt;</b>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b cdata-section-elements='{"Q{urn:z}b"}'){b(xmlns=urn:z)='<' b='<'}}
+run	result_document_cdata_default	<r/> {b}<b xmlns="urn:d"><![CDATA[<]]></b><b>&lt;</b>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b xmlns=urn:d cdata-section-elements='{"b"}'){b(xmlns=urn:d)='<' b(xmlns='')='<'}}
+run	result_document_suppress	<r/> {b}<a>\n  <b><c/><d/></b>\n</a>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b indent=yes suppress-indentation='{"b"}'){a{b{c d}}}}
+run	result_document_method_prefix	<r/> {b}not implemented	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method='{"f:x"}'){a}}
+run	result_document_method_bad_prefix	XTDE0030	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method='{"nope:x"}'){a}}
+run	result_document_method_two	XTDE0030	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method='{"f:x f:y"}'){a}}
+run	result_document_method_text_case	<r/> {b}x<	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method='{" text "}'){'x<'}}
+run	result_document_format_space	<r/> {b}x<	xsl:output(omit-xml-declaration=yes) xsl:output(name=f method=text) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b format='{" f "}'){'x<'}}
+run	result_document_format_qname	<r/> {b}x<	xsl:output(omit-xml-declaration=yes) xsl:output(name=f:g method=text) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b format='{"Q{http://f}g"}'){'x<'}}
+run	result_document_format_prefix	XTDE1460	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b format='{"nope:g"}'){a}}
+run	result_document_format_not_name	XTDE1460	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b format='{"1 2"}'){a}}
+run	result_document_format_empty	XTDE1460	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b format='{""}'){a}}
+run	result_document_href_space	<r/> {b c}b c	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=' b c '){xsl:value-of(select='current-output-uri()')}}
+run	result_document_href_bad	<r/> {http://a b:x/%zz}<a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href='http://a b:x/%zz'){a}}
+run	result_document_href_colon	<r/> {:x}<a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=':x'){a}}
+run	result_document_href_chars	<r/> {å|{x}?a=b#c}<a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href='å|{{x}}?a=b#c'){a}}
+run	result_document_doctype	<r/> {b}<!DOCTYPE a PUBLIC "pub" " x "><a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b doctype-system='{" x "}' doctype-public=pub){a}}
+run	result_document_separator_absent	<r/> {b}1 2	xsl:output(omit-xml-declaration=yes item-separator=",") xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b item-separator='#absent'){xsl:sequence(select='1,2')}}
+run	result_document_separator_json	<r/> {b}"1"	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=json build-tree=yes){xsl:sequence(select='1')}}
+run	result_document_separator_space	<r/> {b}1 2 x <a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b item-separator=' '){xsl:sequence(select='1,2') xsl:text=x a}}
+run	result_document_build_tree_no	<r/> {b}1-2	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b build-tree='{"no"}' item-separator='-'){xsl:sequence(select='1,2')}}
+run	result_document_adaptive_attribute	<r/> {b}q="1"\n1.5	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=adaptive){xsl:attribute(name=q)=1 xsl:sequence(select='1.5')}}
+run	result_document_encoding	<r/> {b}<?xml version="1.0" encoding="US-ASCII"?>&#xE5;x	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b encoding=us-ascii omit-xml-declaration=no){'åx'}}
+run	result_document_encoding_bad	<r/> {b}SESU0007	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b encoding=koi8){'åx'}}
+run	result_document_encoding_empty	<r/> {b}SESU0007	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b encoding='{""}' omit-xml-declaration=no){'åx'}}
+run	result_document_byte_order_mark	<r/> {b}﻿<?xml version="1.0" encoding="UTF-16"?>åx	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b encoding=utf-16 byte-order-mark=yes omit-xml-declaration=no){'åx'}}
+run	result_document_escape_uri	<r/> {b}<a href="å"></a>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=html indent=no escape-uri-attributes=no){a(href=å)}}
+run	result_document_normalization	<r/> {b}229	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b normalization-form=NFD){xsl:value-of(select="string-to-codepoints('å')")}}
+run	result_document_json_node	<r/> {b}[1]	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=json json-node-output-method=html){xsl:sequence(select='[1]')}}
+run	result_document_allow_duplicates	<r/> {b}{"1":1,"1":2}	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=json allow-duplicate-names=yes){xsl:sequence(select="map{1:1,'1':2}")}}
+run	result_document_no_duplicates	<r/> {b}SERE0022	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b method=json){xsl:sequence(select="map{1:1,'1':2}")}}
+run	result_document_attribute_first	XTDE0420	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b){xsl:attribute(name=q)=1}}
+run	result_document_empty	<r/> {b}	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b){}}
+run	result_document_empty_href	XTDE1490	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href='{()}'){a}}
+run	result_document_only_empty	 {b}	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:result-document{} xsl:result-document(href=b){}}
+run	result_document_empty_then	<a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:text='' xsl:result-document{a}}
+run	result_document_text_then	XTDE1490	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:text=' ' xsl:result-document{a}}
+run	result_document_comment_then	XTDE1490	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:comment=x xsl:result-document{a}}
+run	result_document_order	<p/> {c}<c/> {a}<a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:result-document(href=c){c} xsl:result-document{p} xsl:result-document(href=a){a}}
+run	result_document_principal_two	XTDE1490	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:result-document{c} xsl:result-document{p}}
+run	result_document_same_uri	<r/> {a}<a/> {./a}<a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=a){a} xsl:result-document(href='./a'){a}}
+run	result_document_restores	<r>1 true2 true</r> {x1}1 2 {x2}2 2	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r{xsl:for-each(select='1 to 2'){xsl:result-document(href='x{.}'){xsl:value-of(select='.,last()')} xsl:value-of(select='position(),empty(current-output-uri())')}}}
+run	result_document_nested_uri	<r/> {a}<a>a</a> {b}b	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=a){a{xsl:result-document(href=b){xsl:value-of(select='current-output-uri()')} xsl:value-of(select='current-output-uri()')}}}
+run	result_document_nested_same	XTDE1490	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=a){a{xsl:result-document(href=a){b}}}}
+run	result_document_document_uri	<r/> {http://h/a}<a/>1	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=http://h/a){a xsl:sequence(select='1')}}
+run	result_document_message	[] <r/> {a}<a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r{xsl:message{xsl:result-document(href=a){a}}}}
+run	result_document_attribute	<r q="1"/> {a}<a/>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r{xsl:attribute(name=q){xsl:result-document(href=a){a} xsl:text=1}}}
+run	result_document_sort	XTDE1480	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:for-each(select='1 to 2'){xsl:sort{xsl:result-document(href=a){a}} a}}
+run	result_document_with_param	XTDE1480	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:call-template(name=t){xsl:with-param(name=p){xsl:result-document(href=a){a}}}} xsl:template(name=t){xsl:param(name=p)}
+run	result_document_global	XTDE1480	xsl:output(omit-xml-declaration=yes) xsl:variable(name=v){xsl:result-document(href=a){a}} xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){xsl:value-of(select='$v')}
+run	result_document_error_inside	e:X	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=a){xsl:sequence(select="error(QName('urn:e','e:X'),'x')")}}
+run	character_map_uses	<r>NK''</r>	xsl:character-map(name=m){xsl:output-character(character=x string=1) xsl:output-character(character="'" string="''")} xsl:character-map(name=n use-character-maps='m k'){xsl:output-character(character=x string=N)} xsl:character-map(name=k){xsl:output-character(character=x string=K) xsl:output-character(character=z string=K)} xsl:output(omit-xml-declaration=yes use-character-maps=n) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r="xz'"}
+run	character_map_empty	<r>x</r>	xsl:character-map(name=m) xsl:output(omit-xml-declaration=yes use-character-maps=m) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r=x}
+run	result_document_maps_joined	<r/> {b}<a>KK''</a>	xsl:character-map(name=m){xsl:output-character(character=x string=1) xsl:output-character(character="'" string="''")} xsl:character-map(name=n use-character-maps='m k'){xsl:output-character(character=x string=N)} xsl:character-map(name=k){xsl:output-character(character=x string=K) xsl:output-character(character=z string=K)} xsl:output(omit-xml-declaration=yes use-character-maps=m) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b use-character-maps='k'){a="xz'"}}
+document	nomaps	tests/xslt30/documents/nomaps.xml
+run	result_document_maps_document	<r/> {b}<a>xz'</a>	xsl:character-map(name=m){xsl:output-character(character=x string=1) xsl:output-character(character="'" string="''")} xsl:character-map(name=n use-character-maps='m k'){xsl:output-character(character=x string=N)} xsl:character-map(name=k){xsl:output-character(character=x string=K) xsl:output-character(character=z string=K)} xsl:output(omit-xml-declaration=yes use-character-maps=m) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b use-character-maps=k parameter-document=nomaps){a="xz'"}}
+run	result_document_method_default_namespace	XTDE0030	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href=b xmlns=urn:d method='{"pdf"}'){a}}
+document	all	tests/xslt30/documents/all.xml
+run	result_document_read_after	XTDE1500	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:result-document(href='file:///test/all'){r} xsl:value-of(select="exists(doc('all'))")}
+document	all	tests/xslt30/documents/all.xml
+run	result_document_read_caught	<r>truecaught</r>	xsl:output(omit-xml-declaration=yes) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r{xsl:value-of(select="exists(doc('all'))") xsl:try{xsl:result-document(href='file:///test/all'){r} xsl:catch='caught'}}}
+package	p	=xsl:package(name=http://p version=3.0 package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:output(method=text) xsl:template(name=t visibility=public){xsl:result-document(href=b){'<x'}}}
+run	result_document_package_output	<r/> {b}<x	xsl:output(omit-xml-declaration=yes) xsl:output(name=f method=xml) xsl:character-map(name=m){xsl:output-character(character=x string=TOP)} xsl:use-package(name=http://p) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:call-template(name=t)}
+package	p	=xsl:package(name=http://p version=3.0 package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:output(name=f method=text) xsl:template(name=t visibility=public){xsl:result-document(href=b format=f){'<x'}}}
+run	result_document_package_format	<r/> {b}<x	xsl:output(omit-xml-declaration=yes) xsl:output(name=f method=xml) xsl:character-map(name=m){xsl:output-character(character=x string=TOP)} xsl:use-package(name=http://p) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:call-template(name=t)}
+package	p	=xsl:package(name=http://p version=3.0 package-version=1 xmlns:xsl=http://www.w3.org/1999/XSL/Transform){xsl:character-map(name=m){xsl:output-character(character=x string=PKG)} xsl:template(name=t visibility=public){xsl:result-document(href=b omit-xml-declaration=yes use-character-maps=m){'<x'}}}
+run	result_document_package_map	<r/> {b}&lt;PKG	xsl:output(omit-xml-declaration=yes) xsl:output(name=f method=xml) xsl:character-map(name=m){xsl:output-character(character=x string=TOP)} xsl:use-package(name=http://p) xsl:template(name=xsl:initial-template exclude-result-prefixes='#all'){r xsl:call-template(name=t)}
+
+# The bytes of a result.
+encode	UTF-8	61c3a5cebbe282acf09d849e78	aåλ€𝄞x
+encode	utf8	61c3a5cebbe282acf09d849e78	aåλ€𝄞x
+encode	UTF-16	fffe6100e500bb03ac2034d81edd7800	aåλ€𝄞x
+encode	utf-16BE	006100e503bb20acd834dd1e0078	aåλ€𝄞x
+encode	UTF-16LE	6100e500bb03ac2034d81edd7800	aåλ€𝄞x
+encode	UTF-32	fffe000061000000e5000000bb030000ac2000001ed1010078000000	aåλ€𝄞x
+encode	utf-32be	00000061000000e5000003bb000020ac0001d11e00000078	aåλ€𝄞x
+encode	UTF-32Le	61000000e5000000bb030000ac2000001ed1010078000000	aåλ€𝄞x
+encode	us-ascii	6178	ax
+encode	ISO-8859-1	61e578	aåx
+encode	latin1	61e578	aåx
+encode	UTF-16	fffe6100	﻿a
+encode	UTF-32	fffe000061000000	﻿a
+encode	UTF-16		
+encode	UTF-16BE	feff0061	﻿a

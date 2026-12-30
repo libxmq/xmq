@@ -916,3 +916,8 @@ expression no longer leaks memory in C and has a line, and `XmlParser.java` give
 `Xslt30Run.java`, `Xslt30Tree.java` and the first part of `Xslt30Output.java`: templates, modes, variables, functions, sort and the new nodes.
 `make test_xslt30j`: 6891 cases of the W3C suite are the same as in C, 3751 need parts that are not ported yet, none differs. `make testj`
 runs the own cases of `tests/xslt30/run.txt` too, which got 85 new ones.
+
+## 2026-12-30 The output of XSLT 3.0 in Java
+
+`xsl:result-document`, parameter documents and encodings run in Java. `make test_xslt30j`: 7053 cases give the same as
+`xmq`, 3589 wait for the parts that are left, none differ. `tests/xslt30/run.txt` got 101 new cases, also of encodings.

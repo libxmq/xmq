@@ -707,6 +707,13 @@ public final class XPath31Host
         return h;
     }
 
+    /** The largest character that the encoding has, 0 for an encoding that is not supported. */
+    // xp3_ser_encoding_max
+    public static int encodingMax(String encoding)
+    {
+        return XPath31Serialize.encodingMax(encoding);
+    }
+
     /** The value as text as fn:serialize writes it. The parameters are an expression that gives a map,
         and it sees the predeclared prefixes. */
     // xp3_value_serialize

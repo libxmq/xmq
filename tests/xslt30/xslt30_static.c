@@ -38,6 +38,8 @@ static Xslt30StaticParam params_[MAX_MODULES];
 static size_t num_params_;
 static XmlDom *packages_[MAX_MODULES];
 static size_t num_packages_;
+static Xp3Resource documents_[MAX_MODULES];
+static size_t num_documents_;
 
 /** The document of a body, see static.txt. */
 static XmlDom *parse(const char *body, const char *uri)
@@ -173,7 +175,7 @@ static Xslt30Stylesheet *compile_only(const char *body, Xslt30Error *error)
     return s;
 }
 
-/** Forget the modules, packages and parameters of the case. */
+/** Forget the modules, packages, parameters and documents of the case. */
 static void forget(void)
 {
     for (size_t i = 0; i < num_packages_; i++) xml_dom_free(packages_[i]);
@@ -188,7 +190,12 @@ static void forget(void)
         free((char*)params_[i].local);
         free((char*)params_[i].select);
     }
-    num_modules_ = num_params_ = 0;
+    for (size_t i = 0; i < num_documents_; i++)
+    {
+        free((char*)documents_[i].uri);
+        free((char*)documents_[i].file);
+    }
+    num_modules_ = num_params_ = num_documents_ = 0;
 }
 
 static Xslt30Stylesheet *compile(const char *body, Xslt30Error *error)
@@ -225,6 +232,8 @@ static char *run(const char *body, const char *source)
     start.user_data = f;
     start.assertions = true;
     start.compile = &settings_;
+    start.xpath.resources = documents_;
+    start.xpath.num_resources = num_documents_;
     Xslt30Run *r = s ? xml_xslt30_run(s, &start, &error) : NULL;
     if (!r) write_error(f, &error);
     // The results of xsl:result-document come after the principal one, with their uri.
@@ -246,6 +255,17 @@ static char *run(const char *body, const char *source)
     if (dom) xml_dom_free(dom);
     fclose(f);
     return out;
+}
+
+/** The bytes of the text in the encoding, as hex. */
+static char *encode(const char *text, const char *encoding)
+{
+    size_t len = 0;
+    char *bytes = xml_xslt30_encode(text, encoding, &len);
+    char *hex = (char*)calloc(1, 2 * len + 1);
+    for (size_t i = 0; i < len; i++) snprintf(hex + 2 * i, 3, "%02x", (unsigned char)bytes[i]);
+    free(bytes);
+    return hex;
 }
 
 int main(int argc, char **argv)
@@ -312,9 +332,28 @@ int main(int argc, char **argv)
             params_[num_params_].local = strdup(f[1]);
             params_[num_params_++].select = strdup(f[2]);
         }
+        else if (!strcmp(f[0], "document") && f[2] && num_documents_ < MAX_MODULES)
+        {
+            size_t n = strlen(f[1]) + 20;
+            char *uri = (char*)malloc(n);
+            snprintf(uri, n, "file:///test/%s", f[1]);
+            documents_[num_documents_].uri = uri;
+            documents_[num_documents_++].file = strdup(f[2]);
+        }
+        else if (!strcmp(f[0], "encode") && f[3])
+        {
+            char *s = encode(f[3], f[1]);
+            if (!strcmp(s, f[2])) passed++;
+            else
+            {
+                failed++;
+                printf("ERROR: encode %s\nexpected %s\ngot      %s\n", f[1], f[2], s);
+            }
+            free(s);
+        }
         else if (!update && f[1] && (!strcmp(f[0], "case") || !strcmp(f[0], "run") || !strcmp(f[0], "dump")) && !test_selected(f[1]))
         {
-            // Not selected by FILTER. Its modules, packages and parameters are not for the next case.
+            // Not selected by FILTER. Its modules, packages, parameters and documents are not for the next case.
             forget();
             skipped++;
         }

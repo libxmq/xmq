@@ -185,7 +185,7 @@ public final class Xslt30
     }
 
     /** An attribute of an instruction (Xslt30Attr). */
-    static final class Attr
+    static final class Attr implements Cloneable
     {
         String name;
         Name qname;            // For an attribute of a literal result element.
@@ -198,6 +198,18 @@ public final class Xslt30
         Attr next;
         /** The components that the names of use-attribute-sets are bound to. */
         Component[] targets;
+
+        Attr copy()
+        {
+            try
+            {
+                return (Attr)clone();
+            }
+            catch (CloneNotSupportedException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        }
     }
 
     /** An element of the stylesheet (Xslt30Instr). */
