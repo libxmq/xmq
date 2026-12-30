@@ -37,6 +37,10 @@ mkdir -p "$OUTPUT"
 # The environment variables that the fn:environment-variable tests look for.
 export QTTEST=42 QTTEST2=other QTTESTEMPTY=
 
+# The same current time for both.
+QT3_NOW=$(date +%s)
+export QT3_NOW
+
 LIBS=$(./tests/xmq_link_libs.sh "$BUILD")
 SUITE="$QT3 tests/qt3/test_sets.txt tests/qt3/known_failures.txt"
 

@@ -535,6 +535,15 @@ A text that starts with a composing character should be the error SERE0012 there
 xmq -i 'r' :select3 'serialize("x", map{"method":"text","normalization-form":"fully-normalized"})'
 ```
 
+## The math functions of XPath 3.1 can differ in the last digit
+
+`xmq` uses the C library and the XPath 3.1 evaluator of `xmqj` the JDK. Neither rounds every result correctly, so the last
+digit of a function in `math:*` can differ between them, and between the platforms of `xmq`. Against glibc on 200000 values:
+`exp`, `log`, `pow`, `sin`, `cos`, `tan` differ for less than 0.5%, `asin` 1%, `acos` and `log10` 2%, `atan` 3%, `atan2` 13%.
+No QT3 case depends on it. Example: `math:atan2(6.0, 9.8)` is 0.5493744847715509 in C and
+0.5493744847715508 in Java. To be the same everywhere, both need the same
+correctly rounded functions of our own.
+
 ## The documents of select3 are only local files, without collections or external entities
 
 `doc`, `json-doc`, `unparsed-text` and `collection` read the resources, documents and

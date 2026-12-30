@@ -852,3 +852,8 @@ The evaluator of select3 in Java has axes, predicates, arithmetic, comparisons, 
 
 The evaluator of select3 in Java has function items, dynamic and partial calls, lookup, maps, arrays and the higher order
 functions. 8909 of the 18648 QT3 cases give the same as `xmq`. `map:entry` in C now always evaluates the key before the value.
+
+## 2026-12-30 The simple functions of XPath 3.1 in xmqj
+
+The evaluator of select3 in Java has the functions of sequences, strings, numbers, `math`, QNames, nodes, dates and durations.
+15334 of the 18648 QT3 cases give the same as `xmq`. `make test_qt3j` runs both with the same current time and order of trees.

@@ -6,17 +6,20 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntPredicate;
 
 import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlNode;
+import org.libxmq.imp.xml.XmlNs;
 import org.libxmq.imp.xml.xpath31.XPath31DateTime.DateTime;
 import org.libxmq.imp.xml.xpath31.XPath31DateTime.Duration;
 import org.libxmq.imp.xml.xpath31.XPath31Decimal.Dec;
@@ -27,7 +30,7 @@ import org.libxmq.imp.xml.xpath31.XPath31Format.DecimalFormat;
  * and their hierarchy, the items and sequences, the conversion of numbers and strings, the
  * effective boolean value and the casts), the compiler, from the text of an expression to
  * its syntax tree with the static errors, and the evaluation of paths, operators and control,
- * functions as values, maps and arrays.
+ * functions as values, maps and arrays, and the functions of sequences, strings, numbers, nodes and dates.
  *
  * <p>As in C a function is named after the C function, xp3_foo_bar becomes fooBar with a
  * comment with the C name. Strings are Java strings, positions and lengths count code points.
@@ -651,6 +654,7 @@ public final class XPath31
     static final long MAX_RANGE = 10000000;
 
     static final String FN_NS = "http://www.w3.org/2005/xpath-functions";
+    static final String ERR_NS = "http://www.w3.org/2005/xqt-errors";
     static final String MATH_NS = "http://www.w3.org/2005/xpath-functions/math";
     static final String MAP_NS = "http://www.w3.org/2005/xpath-functions/map";
     static final String ARRAY_NS = "http://www.w3.org/2005/xpath-functions/array";
@@ -711,6 +715,8 @@ public final class XPath31
         boolean noPredeclared;
         /** The variables and functions of the host, null for none. */
         Names names;
+        /** The current time in milliseconds since 1970, null for the clock. */
+        Long now;
     }
 
     /** A function of the host (Xp3HostFunction). */
@@ -5559,6 +5565,1411 @@ public final class XPath31
         }
     }
 
+    // Deep equal and the sequence functions ////////////////////////////////////////////////
+
+    /** The next child from n on that counts for deep-equal, comments and processing
+        instructions do not. */
+    // xp3_deep_child
+    private static XmlNode deepChild(XmlNode n)
+    {
+        while (n != null && (XmlDomApi.nodeKind(n) == XmlDomApi.COMMENT || XmlDomApi.nodeKind(n) == XmlDomApi.PI)) n = nextSibling(n);
+        return n;
+    }
+
+    // xp3_deep_equal_children
+    private static boolean deepEqualChildren(Ctx c, XmlNode x, XmlNode y)
+    {
+        XmlNode a = deepChild(firstChild(x));
+        XmlNode b = deepChild(firstChild(y));
+        while (a != null && b != null)
+        {
+            if (!deepEqualNodes(c, a, b)) return false;
+            a = deepChild(nextSibling(a));
+            b = deepChild(nextSibling(b));
+        }
+        return a == null && b == null;
+    }
+
+    // xp3_same_name
+    private static boolean sameName(XmlNode x, XmlNode y)
+    {
+        // A namespace node for the default namespace has no name.
+        return sameUri(XmlDomApi.nodeName(x), XmlDomApi.nodeName(y)) && sameUri(XmlDomApi.nodeNsUri(x), XmlDomApi.nodeNsUri(y));
+    }
+
+    // xp3_same_string_value
+    private static boolean sameStringValue(Ctx c, XmlNode x, XmlNode y)
+    {
+        String sx = stringValue(x), sy = stringValue(y);
+        if (sx.equals(sy)) return true;
+        return c.collation != null && atomicEqual(c, stringItem(STRING, sx), stringItem(STRING, sy), false);
+    }
+
+    /** deep-equal of two nodes of an untyped tree (F&amp;O 3.1 14.2.1). */
+    // xp3_deep_equal_nodes
+    private static boolean deepEqualNodes(Ctx c, XmlNode x, XmlNode y)
+    {
+        int kx = XmlDomApi.nodeKind(x), ky = XmlDomApi.nodeKind(y);
+        if (kx == XmlDomApi.CDATA) kx = XmlDomApi.TEXT;
+        if (ky == XmlDomApi.CDATA) ky = XmlDomApi.TEXT;
+        if (kx != ky) return false;
+        switch (kx)
+        {
+            case XmlDomApi.DOCUMENT:
+                return deepEqualChildren(c, x, y);
+            case XmlDomApi.ELEMENT:
+            {
+                if (!sameName(x, y)) return false;
+                List<XmlAttr> as = XmlDomApi.nodeAttrs(x), bs = XmlDomApi.nodeAttrs(y);
+                if (as.size() != bs.size()) return false;
+                for (XmlAttr at : as)
+                {
+                    XmlNode ax = XmlDomApi.attrNode(at), other = null;
+                    for (XmlAttr bt : bs)
+                    {
+                        if (!sameName(ax, XmlDomApi.attrNode(bt))) continue;
+                        other = XmlDomApi.attrNode(bt);
+                        break;
+                    }
+                    if (other == null || !sameStringValue(c, ax, other)) return false;
+                }
+                return deepEqualChildren(c, x, y);
+            }
+            case XmlDomApi.ATTRIBUTE:
+            case XmlDomApi.NAMESPACE:
+            case XmlDomApi.PI:
+                return sameName(x, y) && sameStringValue(c, x, y);
+            default:
+                return sameStringValue(c, x, y);
+        }
+    }
+
+    // xp3_deep_equal_item
+    private static boolean deepEqualItem(Ctx c, Item a, Item b)
+    {
+        if (a.t == FUNCTION || b.t == FUNCTION) throw raise("FOTY0015", "deep-equal cannot compare function items");
+        if (a.t == MAP || b.t == MAP)
+        {
+            if (a.t != b.t || a.map().n != b.map().n) return false;
+            for (MapEntry x : mapEntries(a.map()))
+            {
+                MapEntry y = mapFind(c, b.map(), x.key);
+                if (y == null || !deepEqual(c, x.value, y.value)) return false;
+            }
+            return true;
+        }
+        if (a.t == ARRAY || b.t == ARRAY)
+        {
+            if (a.t != b.t || a.members().length != b.members().length) return false;
+            for (int i = 0; i < a.members().length; i++) if (!deepEqual(c, a.members()[i], b.members()[i])) return false;
+            return true;
+        }
+        if ((a.t == NODE) != (b.t == NODE)) return false;
+        return a.t == NODE ? deepEqualNodes(c, a.n, b.n) : atomicEqual(c, a, b, true);
+    }
+
+    // xp3_deep_equal
+    static boolean deepEqual(Ctx c, Seq x, Seq y)
+    {
+        if (x.n() != y.n()) return false;
+        for (int i = 0; i < x.n(); i++) if (!deepEqualItem(c, x.get(i), y.get(i))) return false;
+        return true;
+    }
+
+    /** A table of key values (Xp3KeyTable). The keys are hashed so that those which are equal have
+        the same hash. An xs:decimal that is compared with an xs:float is cast to it, so with a float
+        among the keys all numbers are hashed as floats. */
+    static final class KeyTable
+    {
+        private boolean hasFloat;
+        private final List<Seq> keys = new ArrayList<>();
+        private final Map<Long, List<Integer>> numbers = new HashMap<>(); // The numbers of the keys with a hash, in order.
+
+        // xp3_table_hash
+        private long hash(Ctx c, Seq s)
+        {
+            long h = s.n();
+            for (Item k : s.it)
+            {
+                long one;
+                if (isStringlike(k.t) && c.collation != null) throw notImplemented("the comparison with a collation");
+                if (isNumeric(k.t))
+                {
+                    double d = numericValue(k);
+                    one = keyHash(doubleItem(DOUBLE, hasFloat ? (float)d : d));
+                }
+                // A date without a timezone has the implicit one.
+                else if (isDate(k.t)) one = XPath31DateTime.timeline(k.dt, c.implicitTz) * 31 + k.dt.nanos;
+                else one = keyHash(k);
+                h = h * 1099511628211L + one;
+            }
+            return h;
+        }
+
+        /** The number of the key, -1 when it is not there and not added. */
+        // xp3_table_find
+        int find(Ctx c, Seq s, boolean add)
+        {
+            for (Item it : s.it)
+            {
+                if (hasFloat || !isNumeric(it.t) || primitive(it.t) != FLOAT) continue;
+                hasFloat = true;
+                numbers.clear();
+                for (int i = 0; i < keys.size(); i++) numbers.computeIfAbsent(hash(c, keys.get(i)), h -> new ArrayList<>()).add(i);
+            }
+            List<Integer> same = numbers.computeIfAbsent(hash(c, s), h -> new ArrayList<>());
+            // With several that are equal, eg a float and two decimals, it is the first one.
+            for (int i : same) if (deepEqual(c, keys.get(i), s)) return i;
+            if (!add) return -1;
+            same.add(keys.size());
+            keys.add(s);
+            return keys.size() - 1;
+        }
+    }
+
+    /** fn:error, the code is the local name of a QName in the err namespace, else the QName. */
+    // xp3_eval_error
+    private static XPath31Error evalError(Ctx c, Ast a, Focus f)
+    {
+        String code = "FOER0000";
+        String message = "fn:error was called";
+        if (a.kids.size() >= 1)
+        {
+            Seq s = atomize(eval(c, a.kids.get(0), f));
+            if (s.n() > 1) throw raise("XPTY0004", "the error code of fn:error is one xs:QName, not " + s.n() + " items");
+            if (s.n() == 1)
+            {
+                if (primitive(s.get(0).t) != QNAME) throw raise("XPTY0004", "the error code of fn:error is an xs:QName, not " + typeName(s.get(0).t));
+                QName q = s.get(0).q;
+                if (ERR_NS.equals(q.uri)) code = q.local;
+                else if (q.prefix != null) code = q.prefix + ":" + q.local;
+                else if (q.uri != null && !q.uri.isEmpty()) code = "Q{" + q.uri + "}" + q.local;
+                else code = q.local;
+            }
+        }
+        if (a.kids.size() >= 2)
+        {
+            Seq s = atomize(eval(c, a.kids.get(1), f));
+            if (s.n() != 1 || !isStringlike(s.get(0).t)) throw raise("XPTY0004", "the description of fn:error is not one string");
+            message = s.get(0).s;
+        }
+        // The error object is only seen by the try instruction of XSLT 3.0.
+        if (a.kids.size() >= 3) eval(c, a.kids.get(2), f);
+        // The code has room for 15 bytes in C.
+        return raise(cutBytes(code, 15), message);
+    }
+
+    // xp3_eval_sequence_function
+    private static Seq evalSequenceFunction(Ctx c, Ast a, Focus f)
+    {
+        switch (a.op)
+        {
+            case FN_EMPTY: return seq1(booleanItem(eval(c, a.kids.get(0), f).n() == 0));
+            case FN_EXISTS: return seq1(booleanItem(eval(c, a.kids.get(0), f).n() != 0));
+            case FN_DATA: return atomize(argOrContext(c, a, f));
+            case FN_ERROR: throw evalError(c, a, f);
+            case FN_INDEX_OF:
+            {
+                Seq s = atomize(eval(c, a.kids.get(0), f));
+                Seq search = atomize(eval(c, a.kids.get(1), f));
+                if (search.n() != 1) throw raise("XPTY0004", "argument 2 of fn:index-of is one atomic value, not " + search.n() + " items");
+                c.collation = argCollation(c, a, 2, f);
+                Seq r = new Seq();
+                for (int i = 0; i < s.n(); i++) if (atomicEqual(c, s.get(i), search.get(0), false)) r.it.add(integerItem(i + 1));
+                c.collation = c.st.defaultCollation;
+                return r;
+            }
+            case FN_DISTINCT_VALUES:
+            {
+                Seq s = atomize(eval(c, a.kids.get(0), f));
+                c.collation = argCollation(c, a, 1, f);
+                Seq r = new Seq();
+                KeyTable t = new KeyTable();
+                for (Item it : s.it) if (t.find(c, seq1(it), true) == r.n()) r.it.add(it);
+                c.collation = c.st.defaultCollation;
+                return r;
+            }
+            default: break;
+        }
+        Seq s = eval(c, a.kids.get(0), f);
+        int n = s.n();
+        Seq r = new Seq();
+        switch (a.op)
+        {
+            case FN_HEAD: return n > 0 ? seq1(s.get(0)) : s;
+            case FN_TAIL:
+                if (n > 1) r.it.addAll(s.it.subList(1, n));
+                return r;
+            case FN_INSERT_BEFORE:
+            {
+                long p = position(argInteger(c, a, 1, f));
+                Seq inserts = eval(c, a.kids.get(2), f);
+                int at = p < 1 ? 0 : (p > n ? n : (int)(p - 1));
+                r.it.addAll(s.it.subList(0, at));
+                r.it.addAll(inserts.it);
+                r.it.addAll(s.it.subList(at, n));
+                return r;
+            }
+            case FN_REMOVE:
+            {
+                long p = position(argInteger(c, a, 1, f));
+                for (int i = 0; i < n; i++) if (i + 1 != p) r.it.add(s.get(i));
+                return r;
+            }
+            case FN_REVERSE:
+                for (int i = n; i > 0; i--) r.it.add(s.get(i - 1));
+                return r;
+            case FN_SUBSEQUENCE:
+            {
+                // The items at the positions p with round(start) <= p < round(start) + round(length).
+                double start = roundDouble(argDouble(c, a, 1, f, false));
+                double end = a.kids.size() > 2 ? start + roundDouble(argDouble(c, a, 2, f, false)) : Double.POSITIVE_INFINITY;
+                for (int i = 0; i < n; i++) if (start <= i + 1 && i + 1 < end) r.it.add(s.get(i));
+                return r;
+            }
+            case FN_ZERO_OR_ONE:
+                if (n > 1) throw raise("FORG0003", "fn:zero-or-one is called with " + n + " items");
+                return s;
+            case FN_ONE_OR_MORE:
+                if (n == 0) throw raise("FORG0004", "fn:one-or-more is called with an empty sequence");
+                return s;
+            case FN_EXACTLY_ONE:
+                if (n != 1) throw raise("FORG0005", "fn:exactly-one is called with " + n + " items");
+                return s;
+            case FN_DEEP_EQUAL:
+            {
+                Seq y = eval(c, a.kids.get(1), f);
+                c.collation = argCollation(c, a, 2, f);
+                boolean same = deepEqual(c, s, y);
+                c.collation = c.st.defaultCollation;
+                return seq1(booleanItem(same));
+            }
+            default: // FN_UNORDERED
+                return s;
+        }
+    }
+
+    // Strings, numbers, aggregates, QNames and nodes ///////////////////////////////////////
+
+    /** Argument i converted to xs:string?: atomized, an untyped value or xs:anyURI is
+        promoted to a string. null for the empty sequence. */
+    // xp3_arg_string_opt
+    static String argStringOpt(Ctx c, Ast a, int i, Focus f)
+    {
+        Seq s = atomize(eval(c, a.kids.get(i), f));
+        if (s.n() == 0) return null;
+        if (s.n() > 1) throw raise("XPTY0004", argName(a, i) + " is at most one xs:string, not " + s.n() + " items");
+        if (!isStringlike(s.get(0).t)) throw raise("XPTY0004", argName(a, i) + " is an xs:string, not " + typeName(s.get(0).t));
+        return s.get(0).s;
+    }
+
+    /** Argument i as xs:string? where the empty sequence counts as the empty string. */
+    // xp3_arg_string
+    static String argString(Ctx c, Ast a, int i, Focus f)
+    {
+        String s = argStringOpt(c, a, i, f);
+        return s != null ? s : "";
+    }
+
+    /** Argument i as exactly one xs:string. */
+    // xp3_arg_string_one
+    static String argStringOne(Ctx c, Ast a, int i, Focus f)
+    {
+        String s = argStringOpt(c, a, i, f);
+        if (s == null) throw raise("XPTY0004", argName(a, i) + " is one xs:string, not an empty sequence");
+        return s;
+    }
+
+    /** Argument i converted to xs:double (or xs:double? when optional), null for (). */
+    // xp3_arg_double
+    static Double argDouble(Ctx c, Ast a, int i, Focus f, boolean optional)
+    {
+        Seq s = atomize(eval(c, a.kids.get(i), f));
+        if (s.n() == 0 && optional) return null;
+        if (s.n() != 1) throw raise("XPTY0004", argName(a, i) + " is one xs:double, not " + s.n() + " items");
+        Item it = s.get(0);
+        if (it.t == UNTYPED) it = castOrRaise(c.st, it, DOUBLE);
+        if (!isNumeric(it.t)) throw raise("XPTY0004", argName(a, i) + " is an xs:double, not " + typeName(it.t));
+        return numericValue(it);
+    }
+
+    /** Round to the nearest integer, a tie toward +INF. */
+    // xp3_round_double
+    static double roundDouble(double d)
+    {
+        if (Double.isNaN(d) || Double.isInfinite(d)) return d;
+        double r = Math.floor(d);
+        return d - r >= 0.5 ? r + 1 : r;
+    }
+
+    /** Argument i, or the context item when the call has no arguments, as node()?, null for (). */
+    // xp3_arg_node_opt
+    static XmlNode argNodeOpt(Ctx c, Ast a, int i, Focus f)
+    {
+        Seq s;
+        if (a.kids.size() > i) s = eval(c, a.kids.get(i), f);
+        else
+        {
+            Item it = contextItem(f);
+            if (it.t != NODE) throw raise("XPTY0004", "the context item of fn:" + a.local + " is not a node");
+            s = seq1(it);
+        }
+        if (s.n() == 0) return null;
+        if (s.n() > 1) throw raise("XPTY0004", "argument " + (i + 1) + " of fn:" + a.local + " is at most one node, not " + s.n() + " items");
+        if (s.get(0).t != NODE) throw raise("XPTY0004", "argument " + (i + 1) + " of fn:" + a.local + " is a node, not " + typeName(s.get(0).t));
+        return s.get(0).n;
+    }
+
+    /** Argument i as exactly one element. */
+    // xp3_arg_element
+    private static XmlNode argElement(Ctx c, Ast a, int i, Focus f)
+    {
+        XmlNode n = argNodeOpt(c, a, i, f);
+        if (n == null || XmlDomApi.nodeKind(n) != XmlDomApi.ELEMENT)
+        {
+            throw raise("XPTY0004", "argument " + (i + 1) + " of fn:" + a.local + " is one element");
+        }
+        return n;
+    }
+
+    // xp3_string_result
+    static Seq stringResult(String s)
+    {
+        return seq1(stringItem(STRING, s));
+    }
+
+    // xp3_is_xml_char
+    static boolean isXmlChar(long ch)
+    {
+        return ch == 0x9 || ch == 0xA || ch == 0xD || (ch >= 0x20 && ch <= 0xD7FF) ||
+            (ch >= 0xE000 && ch <= 0xFFFD) || (ch >= 0x10000 && ch <= 0x10FFFF);
+    }
+
+    // xp3_normalize_space
+    private static String normalizeSpace(String s)
+    {
+        StringBuilder b = new StringBuilder();
+        boolean space = false;
+        for (int i = 0; i < s.length(); i++)
+        {
+            char ch = s.charAt(i);
+            if (isWs(ch))
+            {
+                space = b.length() > 0;
+                continue;
+            }
+            if (space) b.append(' ');
+            space = false;
+            b.append(ch);
+        }
+        return b.toString();
+    }
+
+    // xp3_translate
+    private static String translate(String s, String map, String trans)
+    {
+        int[] m = map.codePoints().toArray(), t = trans.codePoints().toArray();
+        StringBuilder b = new StringBuilder();
+        for (int p = 0; p < s.length(); p = s.offsetByCodePoints(p, 1))
+        {
+            int ch = s.codePointAt(p);
+            int i = 0;
+            while (i < m.length && m[i] != ch) i++;
+            if (i == m.length) b.appendCodePoint(ch);
+            else if (i < t.length) b.appendCodePoint(t[i]);
+        }
+        return b.toString();
+    }
+
+    /** Percent encode the UTF-8 bytes of the characters that keep is false for. */
+    // xp3_percent_encode
+    private static String percentEncode(String s, IntPredicate keep)
+    {
+        StringBuilder b = new StringBuilder();
+        for (byte x : utf8(s))
+        {
+            if (x >= 0 && keep.test(x)) b.append((char)x);
+            else b.append('%').append(HEX.charAt(x >> 4 & 15)).append(HEX.charAt(x & 15));
+        }
+        return b.toString();
+    }
+
+    // xp3_uri_unreserved
+    private static boolean uriUnreserved(int ch)
+    {
+        return isAlpha((char)ch) || isDigit((char)ch) || ch == '-' || ch == '_' || ch == '.' || ch == '~';
+    }
+
+    // xp3_iri_allowed
+    private static boolean iriAllowed(int ch)
+    {
+        return ch > 0x20 && ch < 0x7F && "<>\"{}|\\^`".indexOf(ch) < 0;
+    }
+
+    // xp3_html_uri_allowed
+    private static boolean htmlUriAllowed(int ch)
+    {
+        return ch >= 0x20 && ch < 0x7F;
+    }
+
+    /** Whether the whitespace separated tokens of s contain token. */
+    // xp3_has_token
+    private static boolean hasToken(XPath31Collation coll, String s, String token)
+    {
+        if (token.isEmpty()) return false;
+        List<String> tokens = tokens(s);
+        if (coll != null && !tokens.isEmpty()) throw notImplemented("the comparison with a collation");
+        return tokens.contains(token);
+    }
+
+    /** fn:substring, the characters at the positions p with
+        round(start) &lt;= p &lt; round(start) + round(length), length is null for all. */
+    // xp3_substring
+    private static String substring(String s, double start, Double length)
+    {
+        double from = roundDouble(start);
+        double end = length != null ? from + roundDouble(length) : Double.POSITIVE_INFINITY;
+        int begin = -1, stop = -1;
+        double p = 1;
+        for (int q = 0; q < s.length(); p++)
+        {
+            int at = q;
+            q = s.offsetByCodePoints(q, 1);
+            if (from <= p && p < end)
+            {
+                if (begin < 0) begin = at;
+                stop = q;
+            }
+        }
+        return begin < 0 ? "" : s.substring(begin, stop);
+    }
+
+    // xp3_eval_string_function
+    private static Seq evalStringFunction(Ctx c, Ast a, Focus f)
+    {
+        int n = a.kids.size();
+        switch (a.op)
+        {
+            case FN_CODEPOINTS_TO_STRING:
+            {
+                StringBuilder b = new StringBuilder();
+                for (Item it : atomize(eval(c, a.kids.get(0), f)).it)
+                {
+                    if (it.t == UNTYPED) it = castOrRaise(c.st, it, INTEGER);
+                    if (!isInteger(it.t)) throw raise("XPTY0004", "fn:codepoints-to-string takes xs:integer values, not " + typeName(it.t));
+                    Long cp = XPath31Decimal.toInt64(it.dec);
+                    if (cp == null || !isXmlChar(cp)) throw raise("FOCH0001", toString(it) + " is not the codepoint of an XML character");
+                    b.appendCodePoint((int)(long)cp);
+                }
+                return stringResult(b.toString());
+            }
+            case FN_STRING_TO_CODEPOINTS:
+            {
+                Seq r = new Seq();
+                argString(c, a, 0, f).codePoints().forEach(ch -> r.it.add(integerItem(ch)));
+                return r;
+            }
+            case FN_COMPARE:
+            case FN_CODEPOINT_EQUAL:
+            {
+                String x = argStringOpt(c, a, 0, f);
+                String y = argStringOpt(c, a, 1, f);
+                XPath31Collation coll = a.op == FN_COMPARE ? argCollation(c, a, 2, f) : null;
+                if (x == null || y == null) return new Seq();
+                if (a.op == FN_CODEPOINT_EQUAL) return seq1(booleanItem(x.equals(y)));
+                if (coll != null) throw notImplemented("the comparison with a collation");
+                return seq1(integerItem(Integer.signum(compareCodePoints(x, y))));
+            }
+            case FN_CONCAT:
+            {
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; i < n; i++)
+                {
+                    Seq s = atomize(eval(c, a.kids.get(i), f));
+                    if (s.n() > 1) throw raise("XPTY0004", "argument " + (i + 1) + " of fn:concat is at most one atomic value, not " + s.n() + " items");
+                    if (s.n() == 1) b.append(toString(s.get(0)));
+                }
+                return stringResult(b.toString());
+            }
+            case FN_STRING_JOIN:
+            {
+                Seq s = atomize(eval(c, a.kids.get(0), f));
+                String sep = n > 1 ? argStringOne(c, a, 1, f) : "";
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; i < s.n(); i++) b.append(i > 0 ? sep : "").append(toString(s.get(i)));
+                return stringResult(b.toString());
+            }
+            case FN_SUBSTRING:
+            {
+                String s = argString(c, a, 0, f);
+                double start = argDouble(c, a, 1, f, false);
+                return stringResult(substring(s, start, n > 2 ? argDouble(c, a, 2, f, false) : null));
+            }
+            case FN_NORMALIZE_SPACE:
+                return stringResult(normalizeSpace(n > 0 ? argString(c, a, 0, f) : toString(contextItem(f))));
+            case FN_TRANSLATE:
+            {
+                String s = argString(c, a, 0, f);
+                String map = argStringOne(c, a, 1, f);
+                String trans = argStringOne(c, a, 2, f);
+                return stringResult(translate(s, map, trans));
+            }
+            case FN_CONTAINS:
+            case FN_STARTS_WITH:
+            case FN_ENDS_WITH:
+            case FN_SUBSTRING_BEFORE:
+            case FN_SUBSTRING_AFTER:
+            {
+                String s = argString(c, a, 0, f);
+                String t = argString(c, a, 1, f);
+                if (argCollation(c, a, 2, f) != null) throw notImplemented("the comparison with a collation");
+                int at = s.indexOf(t);
+                switch (a.op)
+                {
+                    case FN_CONTAINS: return seq1(booleanItem(at >= 0));
+                    case FN_STARTS_WITH: return seq1(booleanItem(s.startsWith(t)));
+                    case FN_ENDS_WITH: return seq1(booleanItem(s.endsWith(t)));
+                    default: break;
+                }
+                if (at < 0) return stringResult("");
+                return stringResult(a.op == FN_SUBSTRING_BEFORE ? s.substring(0, at) : s.substring(at + t.length()));
+            }
+            case FN_CONTAINS_TOKEN:
+            {
+                Seq s = atomize(eval(c, a.kids.get(0), f));
+                String token = trim(argStringOne(c, a, 1, f));
+                XPath31Collation coll = argCollation(c, a, 2, f);
+                boolean found = false;
+                for (int i = 0; i < s.n() && !found; i++)
+                {
+                    if (!isStringlike(s.get(i).t)) throw raise("XPTY0004", "argument 1 of fn:contains-token is xs:string*, not " + typeName(s.get(i).t));
+                    found = hasToken(coll, s.get(i).s, token);
+                }
+                return seq1(booleanItem(found));
+            }
+            case FN_ENCODE_FOR_URI: return stringResult(percentEncode(argString(c, a, 0, f), XPath31::uriUnreserved));
+            case FN_IRI_TO_URI: return stringResult(percentEncode(argString(c, a, 0, f), XPath31::iriAllowed));
+            case FN_ESCAPE_HTML_URI: return stringResult(percentEncode(argString(c, a, 0, f), XPath31::htmlUriAllowed));
+            case FN_COLLATION_KEY:
+            {
+                // With the codepoint collation the UTF-8 bytes are a key: their order is the
+                // order of the codepoints.
+                String s = argStringOne(c, a, 0, f);
+                if (argCollation(c, a, 1, f) != null) throw notImplemented("the comparison with a collation");
+                return seq1(binaryItem(BASE64_BINARY, utf8(s)));
+            }
+            case FN_DEFAULT_COLLATION:
+                return stringResult(c.st.defaultCollationUri != null ? c.st.defaultCollationUri : FN_NS + "/collation/codepoint");
+            default: // FN_NORMALIZE_UNICODE, FN_UPPER_CASE, FN_LOWER_CASE
+                throw notImplementedFunction(a);
+        }
+    }
+
+    /** Argument i of a numeric function as xs:numeric?: an untyped value becomes xs:double, null for (). */
+    // xp3_arg_numeric_opt
+    private static Item argNumericOpt(Ctx c, Ast a, int i, Focus f)
+    {
+        Seq s = atomize(eval(c, a.kids.get(i), f));
+        if (s.n() == 0) return null;
+        if (s.n() > 1) throw raise("XPTY0004", argName(a, i) + " is at most one number, not " + s.n() + " items");
+        Item it = s.get(0);
+        if (it.t == UNTYPED) it = castOrRaise(c.st, it, DOUBLE);
+        if (!isNumeric(it.t)) throw raise("XPTY0004", argName(a, i) + " is a number, not " + typeName(it.t));
+        return it;
+    }
+
+    /** The type of the result of abs, ceiling, floor and the rounding functions: the
+        primitive type, xs:integer for the integer types. */
+    // xp3_numeric_result_type
+    private static int numericResultType(int t)
+    {
+        return isInteger(t) ? INTEGER : primitive(t);
+    }
+
+    /** Round a double to precision digits after the point (before it when negative), with a
+        tie rounded toward +INF or to even. The double is converted to the xs:decimal of its
+        exact value first, as F&amp;O says, so round-half-to-even(xs:float(0.05), 1) is 0.1 since
+        the float is slightly above 0.05. */
+    // xp3_round_double_precision
+    static double roundDoublePrecision(double d, long precision, boolean halfEven)
+    {
+        if (Double.isNaN(d) || Double.isInfinite(d) || d == 0) return d;
+        // An integer double (beyond 2^53 all are) has nothing after the point, a double has no
+        // digits beyond 1100 after the point, and none is half of 10^309.
+        if (precision >= 0 && Math.abs(d) >= 9007199254740992.0) return d;
+        if (precision > 1100) return d;
+        if (precision < -308) return Math.copySign(0.0, d);
+        Dec[] v = new Dec[1];
+        int mode = halfEven ? XPath31Decimal.ROUND_HALF_EVEN : XPath31Decimal.ROUND_HALF_CEILING;
+        if (precision <= XPath31Decimal.DEC_MAX_SCALE && precision >= -37 && Math.abs(d) < 1e37 &&
+            XPath31Decimal.fromDouble(d, v) == XPath31Decimal.DEC_OK &&
+            XPath31Decimal.quantize(v[0], (int)precision, mode, v) == XPath31Decimal.DEC_OK)
+        {
+            double back = XPath31Decimal.toDouble(v[0]);
+            return back == 0 ? Math.copySign(0.0, d) : back;
+        }
+        // Beyond the decimals (tiny values with a large precision, huge ones with a negative
+        // one): scale with doubles, which may be off in the last digit.
+        if (precision > 300) return d;
+        double p = Double.parseDouble("1e" + -precision);
+        double q = d / p;
+        double x = halfEven ? Math.rint(q) : Math.floor(q + 0.5);
+        // The nearest double of the decimal digits.
+        if (precision > 0 && Math.abs(x) < 9007199254740992.0) x = Double.parseDouble((long)x + "e" + -precision);
+        else x *= p;
+        return x == 0 ? Math.copySign(0.0, d) : x;
+    }
+
+    // xp3_eval_round
+    private static Seq evalRound(Ctx c, Ast a, Focus f)
+    {
+        Item x = argNumericOpt(c, a, 0, f);
+        if (x == null) return new Seq();
+        long precision = a.kids.size() > 1 ? position(argInteger(c, a, 1, f)) : 0;
+        boolean halfEven = a.op == FN_ROUND_HALF_TO_EVEN;
+        int t = numericResultType(x.t);
+        if (isDecimal(x.t))
+        {
+            precision = Math.min(precision, XPath31Decimal.DEC_MAX_SCALE);
+            if (precision < -76) return seq1(decItem(t, XPath31Decimal.fromInt64(0)));
+            return seq1(decItem(t, quantize(a, x.dec, (int)precision, halfEven ? XPath31Decimal.ROUND_HALF_EVEN : XPath31Decimal.ROUND_HALF_CEILING)));
+        }
+        double d = x.d;
+        if (precision == 0 && !halfEven)
+        {
+            double r = roundDouble(d);
+            return seq1(doubleItem(t, r == 0 ? Math.copySign(0.0, d) : r));
+        }
+        return seq1(doubleItem(t, roundDoublePrecision(d, precision, halfEven)));
+    }
+
+    private static Dec quantize(Ast a, Dec d, int scale, int mode)
+    {
+        Dec[] r = new Dec[1];
+        if (XPath31Decimal.quantize(d, scale, mode, r) != XPath31Decimal.DEC_OK)
+        {
+            throw raise("FOAR0002", "the result of fn:" + a.local + " does not fit in 38 digits");
+        }
+        return r[0];
+    }
+
+    /** Prepare the values of sum, avg, min and max: atomized, untyped values become xs:double. */
+    // xp3_aggregate_values
+    private static Seq aggregateValues(Ctx c, Ast a, Focus f)
+    {
+        Seq r = new Seq();
+        for (Item it : atomize(eval(c, a.kids.get(0), f)).it) r.it.add(it.t == UNTYPED ? castOrRaise(c.st, it, DOUBLE) : it);
+        return r;
+    }
+
+    // xp3_sum
+    private static Item sum(Ctx c, Ast a, Seq s)
+    {
+        // Numbers, or yearMonthDurations, or dayTimeDurations.
+        int kind = 0;
+        for (int i = 0; i < s.n(); i++)
+        {
+            int t = s.get(i).t;
+            int k = isNumeric(t) ? 1 : (t == YEARMONTH_DURATION ? 2 : (t == DAYTIME_DURATION ? 3 : 0));
+            if (k == 0) throw raise("FORG0006", "fn:" + a.local + " of " + typeName(t) + " is not defined");
+            if (i > 0 && k != kind) throw notDefinedFor(a, s, t);
+            kind = k;
+        }
+        // One item is the result as it is, eg an xs:unsignedShort stays one.
+        Item r = s.get(0);
+        for (int i = 1; i < s.n(); i++) r = arith(c, OP_ADD, r, s.get(i));
+        return r;
+    }
+
+    private static XPath31Error notDefinedFor(Ast a, Seq s, int t)
+    {
+        return raise("FORG0006", "fn:" + a.local + " of " + typeName(s.get(0).t) + " and " + typeName(t) + " is not defined");
+    }
+
+    /** The type min and max promote the values to: xs:double or xs:float for numbers that mix
+        with them, xs:string for xs:anyURI mixed with strings, else -1 for no promotion. The
+        values must be comparable, FORG0006 otherwise. */
+    // xp3_minmax_promotion
+    private static int minmaxPromotion(Ast a, Seq s)
+    {
+        int kind = 0;
+        boolean hasDouble = false, hasFloat = false, hasString = false, hasUri = false;
+        for (int i = 0; i < s.n(); i++)
+        {
+            int t = s.get(i).t;
+            int p = primitive(t);
+            // 1 numbers, 2 strings, 3 and 4 the two ordered durations, else the primitive type,
+            // which must be ordered.
+            int k = isNumeric(t) ? 1 : (isStringlike(t) ? 2 : p + 10);
+            if (t == YEARMONTH_DURATION) k = 3;
+            if (t == DAYTIME_DURATION) k = 4;
+            if (k >= 10 && p != BOOLEAN && p != HEX_BINARY && p != BASE64_BINARY && p != DATETIME && p != DATE && p != TIME)
+            {
+                throw raise("FORG0006", "fn:" + a.local + " of " + typeName(t) + " is not defined");
+            }
+            if (i > 0 && k != kind) throw notDefinedFor(a, s, t);
+            kind = k;
+            if (p == DOUBLE) hasDouble = true;
+            if (p == FLOAT) hasFloat = true;
+            if (p == STRING) hasString = true;
+            if (p == ANYURI) hasUri = true;
+        }
+        if (kind == 1) return hasDouble ? DOUBLE : (hasFloat ? FLOAT : -1);
+        if (kind == 2 && hasString && hasUri) return STRING;
+        return -1;
+    }
+
+    // xp3_eval_minmax
+    private static Seq evalMinmax(Ctx c, Ast a, Focus f)
+    {
+        Seq s = aggregateValues(c, a, f);
+        XPath31Collation coll = argCollation(c, a, 1, f);
+        if (s.n() == 0) return s;
+        int t = minmaxPromotion(a, s);
+        boolean wantMax = a.op == FN_MAX;
+        Item best = null;
+        for (Item it : s.it)
+        {
+            if (t >= 0 && primitive(it.t) != t) it = castOrRaise(c.st, it, t);
+            if (isNumeric(it.t) && !isDecimal(it.t) && Double.isNaN(it.d)) return seq1(it);
+            if (best == null) best = it;
+            else
+            {
+                c.collation = coll;
+                int r = compareAtomic(c, it, best, OP_LT);
+                c.collation = c.st.defaultCollation;
+                if (wantMax ? r == 1 : r == -1) best = it;
+            }
+        }
+        return seq1(best);
+    }
+
+    /** pow of C: 1 to any power is 1, and so is -1 to an infinite one, which Java says is NaN. */
+    static double pow(double x, double y)
+    {
+        return x == 1 || (x == -1 && Double.isInfinite(y)) ? 1 : Math.pow(x, y);
+    }
+
+    // The results of C and Java can differ in the last digit, neither rounds all of them correctly.
+    // These are the ones that differ the least from glibc, log10 of StrictMath and the others of Math.
+
+    // xp3_eval_math
+    private static Seq evalMath(Ctx c, Ast a, Focus f)
+    {
+        if (a.op == FN_MATH_PI) return seq1(doubleItem(DOUBLE, Math.PI));
+        if (a.op == FN_MATH_ATAN2)
+        {
+            double y = argDouble(c, a, 0, f, false);
+            return seq1(doubleItem(DOUBLE, Math.atan2(y, argDouble(c, a, 1, f, false))));
+        }
+        Double arg = argDouble(c, a, 0, f, true);
+        if (arg == null) return new Seq();
+        double x = arg, r;
+        switch (a.op)
+        {
+            case FN_MATH_EXP: r = Math.exp(x); break;
+            case FN_MATH_EXP10: r = pow(10.0, x); break;
+            case FN_MATH_LOG: r = Math.log(x); break;
+            case FN_MATH_LOG10: r = StrictMath.log10(x); break;
+            case FN_MATH_SQRT: r = Math.sqrt(x); break;
+            case FN_MATH_SIN: r = Math.sin(x); break;
+            case FN_MATH_COS: r = Math.cos(x); break;
+            case FN_MATH_TAN: r = Math.tan(x); break;
+            case FN_MATH_ASIN: r = Math.asin(x); break;
+            case FN_MATH_ACOS: r = Math.acos(x); break;
+            case FN_MATH_ATAN: r = Math.atan(x); break;
+            default: // FN_MATH_POW
+            {
+                Item p = argNumericOpt(c, a, 1, f);
+                if (p == null) throw raise("XPTY0004", "the exponent of math:pow is one number, not an empty sequence");
+                r = pow(x, numericValue(p));
+                break;
+            }
+        }
+        return seq1(doubleItem(DOUBLE, r));
+    }
+
+    // xp3_eval_numeric_function
+    private static Seq evalNumericFunction(Ctx c, Ast a, Focus f)
+    {
+        switch (a.op)
+        {
+            case FN_ABS:
+            case FN_CEILING:
+            case FN_FLOOR:
+            {
+                Item x = argNumericOpt(c, a, 0, f);
+                if (x == null) return new Seq();
+                int t = numericResultType(x.t);
+                if (isDecimal(x.t))
+                {
+                    if (a.op == FN_ABS) return seq1(decItem(t, XPath31Decimal.abs(x.dec)));
+                    return seq1(decItem(t, quantize(a, x.dec, 0, a.op == FN_CEILING ? XPath31Decimal.ROUND_CEILING : XPath31Decimal.ROUND_FLOOR)));
+                }
+                return seq1(doubleItem(t, a.op == FN_ABS ? Math.abs(x.d) : (a.op == FN_CEILING ? Math.ceil(x.d) : Math.floor(x.d))));
+            }
+            case FN_ROUND:
+            case FN_ROUND_HALF_TO_EVEN:
+                return evalRound(c, a, f);
+            case FN_SUM:
+            {
+                Seq s = aggregateValues(c, a, f);
+                if (s.n() == 0)
+                {
+                    if (a.kids.size() < 2) return seq1(integerItem(0));
+                    Seq zero = atomize(eval(c, a.kids.get(1), f));
+                    if (zero.n() > 1) throw raise("XPTY0004", "the zero of fn:sum is at most one atomic value, not " + zero.n() + " items");
+                    return zero;
+                }
+                if (a.kids.size() > 1) eval(c, a.kids.get(1), f);
+                return seq1(sum(c, a, s));
+            }
+            case FN_AVG:
+            {
+                Seq s = aggregateValues(c, a, f);
+                if (s.n() == 0) return s;
+                return seq1(arith(c, OP_DIV, sum(c, a, s), integerItem(s.n())));
+            }
+            case FN_MIN:
+            case FN_MAX:
+                return evalMinmax(c, a, f);
+            default:
+                return evalMath(c, a, f);
+        }
+    }
+
+    private static final String XML_NS = "http://www.w3.org/XML/1998/namespace";
+
+    // xp3_qname_item
+    private static Seq qnameResult(String uri, String prefix, String local)
+    {
+        return seq1(qnameItem(QNAME, new QName(uri != null && !uri.isEmpty() ? uri : null, prefix != null && !prefix.isEmpty() ? prefix : null, local)));
+    }
+
+    /** The namespace of prefix (null for the default namespace) in scope on the element,
+        null when it is not declared. */
+    // xp3_in_scope_uri
+    static String inScopeUri(XmlNode e, String prefix)
+    {
+        if ("xml".equals(prefix)) return XML_NS;
+        XmlNs ns = XmlDomApi.nsLookupPrefix(e, prefix);
+        String uri = ns != null ? XmlDomApi.nsHref(ns) : null;
+        return uri != null && !uri.isEmpty() ? uri : null;
+    }
+
+    /** Split a lexical QName into prefix (null for none) and local, null when it is not one. */
+    // xp3_split_qname
+    static String[] splitQname(String s)
+    {
+        if (!isName(s, true, false)) return null;
+        int colon = s.indexOf(':');
+        if (colon < 0) return new String[] { null, s };
+        if (colon == 0 || s.indexOf(':', colon + 1) >= 0 || colon + 1 == s.length()) return null;
+        return new String[] { s.substring(0, colon), s.substring(colon + 1) };
+    }
+
+    private static String[] argQname(String lexical)
+    {
+        String[] q = splitQname(lexical);
+        if (q == null) throw raise("FOCA0002", "\"" + cutBytes(lexical, 100) + "\" is not a lexical QName");
+        return q;
+    }
+
+    /** The lexical name of an element or attribute as written, prefix:local. */
+    // xp3_node_qname
+    static String nodeQname(XmlNode n)
+    {
+        String prefix = XmlDomApi.nodeNsUri(n) != null ? XmlDomApi.nodeNsPrefix(n) : null;
+        String local = XmlDomApi.nodeName(n);
+        return prefix == null || prefix.isEmpty() ? local : prefix + ":" + local;
+    }
+
+    /** The value of the xml:lang attribute of the element, null when it has none. */
+    // xp3_xml_lang
+    private static String xmlLang(XmlNode e)
+    {
+        for (XmlAttr at : XmlDomApi.nodeAttrs(e))
+        {
+            XmlNode an = XmlDomApi.attrNode(at);
+            if (isXmlName(an, "lang")) return stringValue(an);
+        }
+        return null;
+    }
+
+    // An attribute xml:name, also when the prefix is only a part of the name.
+    private static boolean isXmlName(XmlNode attr, String name)
+    {
+        String uri = XmlDomApi.nodeNsUri(attr);
+        return uri == null ? XmlDomApi.nodeName(attr).equals("xml:" + name) : uri.equals(XML_NS) && XmlDomApi.nodeName(attr).equals(name);
+    }
+
+    private static char asciiUpper(char ch)
+    {
+        return ch >= 'a' && ch <= 'z' ? (char)(ch - 32) : ch;
+    }
+
+    // xp3_lang
+    private static boolean lang(String lang, XmlNode n)
+    {
+        String theLang = null;
+        for (XmlNode p = n; p != null && theLang == null; p = parent(p))
+        {
+            if (XmlDomApi.nodeKind(p) == XmlDomApi.ELEMENT) theLang = xmlLang(p);
+        }
+        if (theLang == null || theLang.length() < lang.length()) return false;
+        for (int i = 0; i < lang.length(); i++) if (asciiUpper(lang.charAt(i)) != asciiUpper(theLang.charAt(i))) return false;
+        return theLang.length() == lang.length() || theLang.charAt(lang.length()) == '-';
+    }
+
+    /** The kind of ID of an attribute: 1 for an ID (xml:id or declared ID in the dtd), 2 for
+        IDREF and 3 for IDREFS, as declared in the dtd, else 0. */
+    // xp3_id_kind
+    private static int idKind(XmlNode dtd, XmlNode e, XmlNode attr)
+    {
+        if (isXmlName(attr, "id")) return 1;
+        if (dtd == null) return 0;
+        // The text is "<!ATTLIST element attribute TYPE ...".
+        String start = "<!ATTLIST " + XmlDomApi.nodeName(e) + " " + XmlDomApi.nodeName(attr) + " ";
+        for (XmlNode d = XmlDomApi.nodeFirstChild(dtd); d != null; d = XmlDomApi.nodeNext(d))
+        {
+            if (XmlDomApi.nodeKind(d) != XmlDomApi.ATTRIBUTE_DECL) continue;
+            String t = XmlDomApi.nodeContent(d);
+            if (t == null || !t.startsWith(start)) continue;
+            int end = t.indexOf(' ', start.length());
+            switch (t.substring(start.length(), end < 0 ? t.length() : end))
+            {
+                case "ID": return 1;
+                case "IDREF": return 2;
+                case "IDREFS": return 3;
+                default: return 0;
+            }
+        }
+        return 0;
+    }
+
+    /** The whitespace separated tokens of the string. */
+    // xp3_tokens
+    private static List<String> tokens(String s)
+    {
+        List<String> r = new ArrayList<>();
+        int p = 0;
+        while (p < s.length())
+        {
+            while (p < s.length() && isWs(s.charAt(p))) p++;
+            int start = p;
+            while (p < s.length() && !isWs(s.charAt(p))) p++;
+            if (p > start) r.add(s.substring(start, p));
+        }
+        return r;
+    }
+
+    /** fn:id, fn:element-with-id and fn:idref: the elements with an ID, or the attributes with
+        an IDREF, that are in the list of argument 0, in the tree of the node of argument 1. */
+    // xp3_eval_id
+    private static Seq evalId(Ctx c, Ast a, Focus f)
+    {
+        boolean idref = a.op == FN_IDREF;
+        List<String> tokens = new ArrayList<>();
+        for (Item it : atomize(eval(c, a.kids.get(0), f)).it)
+        {
+            if (!isStringlike(it.t)) throw raise("XPTY0004", "argument 1 of fn:" + a.local + " is xs:string*, not " + typeName(it.t));
+            // The argument of fn:idref has one id in each string.
+            if (idref) tokens.add(it.s);
+            else tokens.addAll(tokens(it.s));
+        }
+        XmlNode n = argNodeOpt(c, a, 1, f);
+        if (n == null) throw raise("XPTY0004", "argument 2 of fn:" + a.local + " is one node");
+        XmlNode root = root(n);
+        if (XmlDomApi.nodeKind(root) != XmlDomApi.DOCUMENT) throw raise("FODC0001", "the node of fn:" + a.local + " is not in a document");
+        XmlNode dtd = XmlDomApi.domDtd(XmlDomApi.nodeDom(root));
+        Seq r = new Seq();
+        Set<String> found = new HashSet<>(); // The ID values found so far, the first element wins.
+        for (XmlNode e = root; e != null; e = nextInSubtree(root, e))
+        {
+            if (XmlDomApi.nodeKind(e) != XmlDomApi.ELEMENT) continue;
+            boolean added = false;
+            for (XmlAttr at : XmlDomApi.nodeAttrs(e))
+            {
+                XmlNode an = XmlDomApi.attrNode(at);
+                int kind = idKind(dtd, e, an);
+                if (kind == 0) continue;
+                List<String> v = tokens(stringValue(an));
+                if (!idref && kind == 1 && v.size() == 1)
+                {
+                    if (!added && tokens.contains(v.get(0)) && !found.contains(v.get(0)))
+                    {
+                        r.it.add(nodeItem(e));
+                        added = true;
+                    }
+                    found.add(v.get(0));
+                }
+                if (idref && kind >= 2 && !Collections.disjoint(v, tokens)) r.it.add(nodeItem(an));
+            }
+        }
+        return r;
+    }
+
+    /** The index of n in the sorted nodes s, or -1. */
+    // xp3_find_node
+    private static int findNode(Seq s, XmlNode n)
+    {
+        int lo = 0, hi = s.n();
+        while (lo < hi)
+        {
+            int mid = (lo + hi) >>> 1;
+            int r = compareOrder(s.get(mid).n, n);
+            if (r == 0) return mid;
+            if (r < 0) lo = mid + 1;
+            else hi = mid;
+        }
+        return -1;
+    }
+
+    // xp3_eval_innermost_outermost
+    private static Seq evalInnermostOutermost(Ctx c, Ast a, Focus f)
+    {
+        Seq sorted = new Seq();
+        for (Item it : eval(c, a.kids.get(0), f).it)
+        {
+            if (it.t != NODE) throw raise("XPTY0004", "fn:" + a.local + " takes nodes, not " + typeName(it.t));
+            sorted.it.add(it);
+        }
+        sortNodes(sorted);
+        // hasKin[i]: node i has an ancestor (outermost) or a descendant (innermost) in the set.
+        boolean[] hasKin = new boolean[sorted.n()];
+        for (int i = 0; i < hasKin.length; i++)
+        {
+            for (XmlNode p = parent(sorted.get(i).n); p != null; p = parent(p))
+            {
+                int j = findNode(sorted, p);
+                if (j < 0) continue;
+                if (a.op == FN_OUTERMOST)
+                {
+                    hasKin[i] = true;
+                    break;
+                }
+                hasKin[j] = true;
+            }
+        }
+        Seq r = new Seq();
+        for (int i = 0; i < hasKin.length; i++) if (!hasKin[i]) r.it.add(sorted.get(i));
+        return r;
+    }
+
+    /** A name for the node: the number of its tree and its position in document order. */
+    // xp3_generate_id
+    private static String generateId(XmlNode n)
+    {
+        XmlNode root = root(n);
+        int i = 0;
+        for (XmlNode p = root; p != null; p = nextInSubtree(root, p))
+        {
+            i++;
+            if (p == n) break;
+            boolean found = false;
+            if (XmlDomApi.nodeKind(p) == XmlDomApi.ELEMENT)
+            {
+                for (XmlAttr at : XmlDomApi.nodeAttrs(p))
+                {
+                    i++;
+                    found = XmlDomApi.attrNode(at) == n;
+                    if (found) break;
+                }
+            }
+            if (found) break;
+        }
+        int tree = XmlDomApi.nodeLine(root);
+        return (tree < 0 ? "T" + -tree : "") + "N" + i;
+    }
+
+    // xp3_eval_node_function
+    private static Seq evalNodeFunction(Ctx c, Ast a, Focus f)
+    {
+        XmlNode n;
+        switch (a.op)
+        {
+            case FN_QNAME:
+            {
+                String uri = argString(c, a, 0, f);
+                String lexical = argStringOne(c, a, 1, f);
+                String[] q = argQname(lexical);
+                if (q[0] != null && uri.isEmpty()) throw raise("FOCA0002", "the QName " + cutBytes(lexical, 100) + " has a prefix but no namespace");
+                return qnameResult(uri, q[0], q[1]);
+            }
+            case FN_RESOLVE_QNAME:
+            {
+                String lexical = argStringOpt(c, a, 0, f);
+                XmlNode e = argElement(c, a, 1, f);
+                if (lexical == null) return new Seq();
+                String[] q = argQname(lexical);
+                String uri = inScopeUri(e, q[0]);
+                if (q[0] != null && uri == null) throw raise("FONS0004", "the prefix " + q[0] + " is not declared on the element");
+                return qnameResult(uri, q[0], q[1]);
+            }
+            case FN_PREFIX_FROM_QNAME:
+            case FN_LOCAL_NAME_FROM_QNAME:
+            case FN_NAMESPACE_URI_FROM_QNAME:
+            {
+                Seq s = atomize(eval(c, a.kids.get(0), f));
+                if (s.n() == 0) return s;
+                if (s.n() == 1 && s.get(0).t == UNTYPED)
+                {
+                    throw raise("XPTY0117", "fn:" + a.local + " takes an xs:QName, an untyped value cannot be converted to one");
+                }
+                if (s.n() > 1 || primitive(s.get(0).t) != QNAME) throw raise("XPTY0004", "fn:" + a.local + " takes one xs:QName");
+                QName q = s.get(0).q;
+                if (a.op == FN_PREFIX_FROM_QNAME) return q.prefix != null ? seq1(stringItem(NCNAME, q.prefix)) : new Seq();
+                if (a.op == FN_LOCAL_NAME_FROM_QNAME) return seq1(stringItem(NCNAME, q.local));
+                return seq1(stringItem(ANYURI, q.uri != null ? q.uri : ""));
+            }
+            case FN_NAMESPACE_URI_FOR_PREFIX:
+            {
+                String prefix = argString(c, a, 0, f);
+                XmlNode e = argElement(c, a, 1, f);
+                String uri = inScopeUri(e, prefix.isEmpty() ? null : prefix);
+                return uri != null ? seq1(stringItem(ANYURI, uri)) : new Seq();
+            }
+            case FN_IN_SCOPE_PREFIXES:
+            {
+                // The order is implementation dependent: the declarations from the element up,
+                // then xml.
+                XmlNode e = argElement(c, a, 0, f);
+                Seq r = new Seq();
+                Set<String> seen = new HashSet<>();
+                for (XmlNode p = e; p != null && XmlDomApi.nodeKind(p) == XmlDomApi.ELEMENT; p = parent(p))
+                {
+                    for (XmlNs ns : XmlDomApi.nodeNsDecls(p))
+                    {
+                        String prefix = XmlDomApi.nsPrefix(ns) != null ? XmlDomApi.nsPrefix(ns) : "";
+                        if (prefix.equals("xml") || !seen.add(prefix)) continue;
+                        String uri = XmlDomApi.nsHref(ns);
+                        if (uri != null && !uri.isEmpty()) r.it.add(stringItem(STRING, prefix));
+                    }
+                }
+                // A namespace of the element name that is not declared, as xmq allows.
+                String uri = nodeUri(e);
+                String prefix = uri != null ? XmlDomApi.nodeNsPrefix(e) : null;
+                if (prefix == null) prefix = "";
+                if (uri != null && !seen.contains(prefix)) r.it.add(stringItem(STRING, prefix));
+                r.it.add(stringItem(STRING, "xml"));
+                return r;
+            }
+            case FN_NAME:
+            case FN_LOCAL_NAME:
+            case FN_NAMESPACE_URI:
+            case FN_NODE_NAME:
+            {
+                n = argNodeOpt(c, a, 0, f);
+                int k = n != null ? XmlDomApi.nodeKind(n) : XmlDomApi.DOCUMENT;
+                boolean named = k == XmlDomApi.ELEMENT || k == XmlDomApi.ATTRIBUTE;
+                String name = named || k == XmlDomApi.PI || k == XmlDomApi.NAMESPACE ? XmlDomApi.nodeName(n) : null;
+                if (name == null) name = "";
+                if (a.op == FN_NAME) return stringResult(named ? nodeQname(n) : name);
+                if (a.op == FN_LOCAL_NAME) return stringResult(name);
+                String uri = named ? nodeUri(n) : null;
+                if (a.op == FN_NAMESPACE_URI) return seq1(stringItem(ANYURI, uri != null ? uri : ""));
+                return name.isEmpty() ? new Seq() : qnameResult(uri, uri != null ? XmlDomApi.nodeNsPrefix(n) : null, name);
+            }
+            case FN_NILLED:
+                n = argNodeOpt(c, a, 0, f);
+                if (n == null || XmlDomApi.nodeKind(n) != XmlDomApi.ELEMENT) return new Seq();
+                // Only a validated element can be nilled, select3 sees untyped trees.
+                return seq1(booleanItem(false));
+            case FN_ROOT:
+                n = argNodeOpt(c, a, 0, f);
+                return n != null ? seq1(nodeItem(root(n))) : new Seq();
+            case FN_HAS_CHILDREN:
+                n = argNodeOpt(c, a, 0, f);
+                return seq1(booleanItem(n != null && firstChild(n) != null));
+            case FN_INNERMOST:
+            case FN_OUTERMOST:
+                return evalInnermostOutermost(c, a, f);
+            case FN_PATH:
+                n = argNodeOpt(c, a, 0, f);
+                return n != null ? stringResult(nodePath(n)) : new Seq();
+            case FN_LANG:
+            {
+                String lang = argString(c, a, 0, f);
+                n = argNodeOpt(c, a, 1, f);
+                if (n == null) throw raise("XPTY0004", "argument 2 of fn:lang is one node");
+                return seq1(booleanItem(lang(lang, n)));
+            }
+            case FN_GENERATE_ID:
+                n = argNodeOpt(c, a, 0, f);
+                return stringResult(n != null ? generateId(n) : "");
+            case FN_ID:
+            case FN_IDREF:
+            case FN_ELEMENT_WITH_ID:
+                return evalId(c, a, f);
+            default: // FN_TRACE
+            {
+                Seq s = eval(c, a.kids.get(0), f);
+                String label = a.kids.size() > 1 ? argString(c, a, 1, f) : "";
+                StringBuilder b = new StringBuilder("trace: ").append(label).append(label.isEmpty() ? "(" : " (");
+                for (int i = 0; i < s.n(); i++)
+                {
+                    b.append(i > 0 ? ", " : "").append(s.get(i).t == NODE ? nodePath(s.get(i).n) : resultString(s.get(i)));
+                }
+                byte[] out = utf8(b.append(")\n").toString());
+                System.err.write(out, 0, out.length);
+                System.err.flush();
+                return s;
+            }
+        }
+    }
+
+    // Dates, times and durations ////////////////////////////////////////////////////////////
+
+    /** Zero or one atomic value of the type t (or a type derived from it), untyped is cast to t, null for (). */
+    // xp3_arg_typed_opt
+    static Item argTypedOpt(Ctx c, Ast a, int i, Focus f, int t)
+    {
+        Seq s = atomize(eval(c, a.kids.get(i), f));
+        if (s.n() == 0) return null;
+        if (s.n() > 1) throw raise("XPTY0004", argName(a, i) + " is a sequence of " + s.n() + " items, expected at most one");
+        Item it = s.get(0);
+        if (it.t == UNTYPED) it = castOrRaise(c.st, it, t);
+        if (!derivesFrom(it.t, t)) throw raise("XPTY0004", argName(a, i) + " is " + typeName(it.t) + ", expected " + typeName(t));
+        return it;
+    }
+
+    /** Seconds and nanoseconds as an xs:decimal, both with the same sign. */
+    // xp3_seconds_decimal
+    private static Item secondsDecimal(long seconds, int nanos)
+    {
+        return decItem(DECIMAL, duToDec(new Duration(0, seconds, nanos)));
+    }
+
+    // xp3_timezone_duration
+    private static Item timezoneDuration(int tz)
+    {
+        return durationItem(DAYTIME_DURATION, new Duration(0, tz * 60L, 0));
+    }
+
+    /** fn:adjust-dateTime-to-timezone and the date and time variants. */
+    // xp3_eval_adjust
+    private static Seq evalAdjust(Ctx c, Ast a, Focus f, int t)
+    {
+        Item it = argTypedOpt(c, a, 0, f, t);
+        if (it == null) return new Seq();
+        boolean hasTz = true;
+        int tz = c.implicitTz;
+        if (a.kids.size() > 1)
+        {
+            Item d = argTypedOpt(c, a, 1, f, DAYTIME_DURATION);
+            hasTz = d != null;
+            if (hasTz)
+            {
+                if (d.du.nanos != 0 || d.du.seconds % 60 != 0 || d.du.seconds < -14 * 3600 || d.du.seconds > 14 * 3600)
+                {
+                    throw raise("FODT0003", toString(d) + " is not a valid timezone");
+                }
+                tz = (int)(d.du.seconds / 60);
+            }
+        }
+        DateTime dt = it.dt.copy();
+        if (XPath31DateTime.adjust(dt, hasTz, tz) != XPath31DateTime.DT_OK)
+        {
+            throw raise("FODT0001", "the adjusted " + typeName(t) + " is out of the range of years");
+        }
+        XPath31DateTime.normalize(dt, dateKind(t));
+        return seq1(dateItem(t, dt));
+    }
+
+    /** fn:dateTime($date, $time). */
+    // xp3_eval_date_time
+    private static Seq evalDateTime(Ctx c, Ast a, Focus f)
+    {
+        Item d = argTypedOpt(c, a, 0, f, DATE);
+        Item t = argTypedOpt(c, a, 1, f, TIME);
+        if (d == null || t == null) return new Seq();
+        DateTime r = d.dt.copy();
+        r.hour = t.dt.hour;
+        r.minute = t.dt.minute;
+        r.second = t.dt.second;
+        r.nanos = t.dt.nanos;
+        if (t.dt.hasTz)
+        {
+            if (r.hasTz && r.tz != t.dt.tz) throw raise("FORG0008", "the date and the time have different timezones");
+            r.hasTz = true;
+            r.tz = t.dt.tz;
+        }
+        return seq1(dateItem(DATETIME, r));
+    }
+
+    // xp3_eval_date_function
+    private static Seq evalDateFunction(Ctx c, Ast a, Focus f)
+    {
+        int op = a.op;
+        if (op >= FN_YEARS_FROM_DURATION && op <= FN_SECONDS_FROM_DURATION)
+        {
+            Item it = argTypedOpt(c, a, 0, f, DURATION);
+            if (it == null) return new Seq();
+            Duration d = it.du;
+            // The components keep the sign of the duration.
+            switch (op)
+            {
+                case FN_YEARS_FROM_DURATION: return seq1(integerItem(d.months / 12));
+                case FN_MONTHS_FROM_DURATION: return seq1(integerItem(d.months % 12));
+                case FN_DAYS_FROM_DURATION: return seq1(integerItem(d.seconds / 86400));
+                case FN_HOURS_FROM_DURATION: return seq1(integerItem(d.seconds / 3600 % 24));
+                case FN_MINUTES_FROM_DURATION: return seq1(integerItem(d.seconds / 60 % 60));
+                default: return seq1(secondsDecimal(d.seconds % 60, d.nanos));
+            }
+        }
+        if (op >= FN_YEAR_FROM_DATETIME && op <= FN_TIMEZONE_FROM_TIME)
+        {
+            int t = op <= FN_TIMEZONE_FROM_DATETIME ? DATETIME : (op <= FN_TIMEZONE_FROM_DATE ? DATE : TIME);
+            Item it = argTypedOpt(c, a, 0, f, t);
+            if (it == null) return new Seq();
+            DateTime d = it.dt;
+            switch (op)
+            {
+                case FN_YEAR_FROM_DATETIME: case FN_YEAR_FROM_DATE: return seq1(integerItem(d.year));
+                case FN_MONTH_FROM_DATETIME: case FN_MONTH_FROM_DATE: return seq1(integerItem(d.month));
+                case FN_DAY_FROM_DATETIME: case FN_DAY_FROM_DATE: return seq1(integerItem(d.day));
+                case FN_HOURS_FROM_DATETIME: case FN_HOURS_FROM_TIME: return seq1(integerItem(d.hour));
+                case FN_MINUTES_FROM_DATETIME: case FN_MINUTES_FROM_TIME: return seq1(integerItem(d.minute));
+                case FN_SECONDS_FROM_DATETIME: case FN_SECONDS_FROM_TIME: return seq1(secondsDecimal(d.second, d.nanos));
+                default: return d.hasTz ? seq1(timezoneDuration(d.tz)) : new Seq();
+            }
+        }
+        switch (op)
+        {
+            case FN_DATETIME: return evalDateTime(c, a, f);
+            case FN_ADJUST_DATETIME_TO_TIMEZONE: return evalAdjust(c, a, f, DATETIME);
+            case FN_ADJUST_DATE_TO_TIMEZONE: return evalAdjust(c, a, f, DATE);
+            case FN_ADJUST_TIME_TO_TIMEZONE: return evalAdjust(c, a, f, TIME);
+            case FN_CURRENT_DATETIME: return seq1(dateItem(DATETIME_STAMP, c.now.copy()));
+            case FN_CURRENT_DATE:
+            case FN_CURRENT_TIME:
+            {
+                boolean date = op == FN_CURRENT_DATE;
+                DateTime d = c.now.copy();
+                XPath31DateTime.normalize(d, date ? XPath31DateTime.DT_DATE : XPath31DateTime.DT_TIME);
+                return seq1(dateItem(date ? DATE : TIME, d));
+            }
+            case FN_IMPLICIT_TIMEZONE: return seq1(timezoneDuration(c.implicitTz));
+            default: // FN_PARSE_IETF_DATE
+            {
+                String s = argStringOpt(c, a, 0, f);
+                if (s == null) return new Seq();
+                DateTime d = new DateTime();
+                if (XPath31DateTime.parseIetf(s, d) != XPath31DateTime.DT_OK)
+                {
+                    throw raise("FORG0010", "\"" + cutBytes(s, 100) + "\" is not a valid IETF date");
+                }
+                return seq1(dateItem(DATETIME, d));
+            }
+        }
+    }
+
+    // A function of F&O 3.1 that is not ported yet.
+    private static XPath31Error notImplementedFunction(Ast a)
+    {
+        return notImplemented("the function " + a.prefix + ":" + a.local + "#" + a.kids.size());
+    }
+
     // The path of a node (fn:path) //////////////////////////////////////////////////////////
 
     // xp3_node_uri
@@ -5672,7 +7083,13 @@ public final class XPath31
     // xp3_eval_call
     private static Seq evalCall(Ctx c, Ast a, Focus f)
     {
-        if (a.op >= FN_FOR_EACH && a.op < FN_MATCHES) return evalHofFunction(c, a, f);
+        if (a.op >= FN_MATCHES) throw notImplementedFunction(a);
+        if (a.op >= FN_FOR_EACH) return evalHofFunction(c, a, f);
+        if (a.op >= FN_DATETIME) return evalDateFunction(c, a, f);
+        if (a.op >= FN_QNAME) return evalNodeFunction(c, a, f);
+        if (a.op >= FN_ABS) return evalNumericFunction(c, a, f);
+        if (a.op >= FN_CODEPOINTS_TO_STRING) return evalStringFunction(c, a, f);
+        if (a.op >= FN_EMPTY) return evalSequenceFunction(c, a, f);
         switch (a.op)
         {
             case FN_COUNT:
@@ -5720,7 +7137,7 @@ public final class XPath31
                 if (f.size == 0) throw raise("XPDY0002", "last() is not known here");
                 return seq1(integerItem(f.size));
             default:
-                throw notImplemented("the function " + a.prefix + ":" + a.local + "#" + a.kids.size());
+                throw notImplementedFunction(a);
         }
     }
 
@@ -5883,9 +7300,9 @@ public final class XPath31
     }
 
     // xp3_init_clock
-    private static void initClock(Ctx c)
+    private static void initClock(Ctx c, Settings settings)
     {
-        long now = System.currentTimeMillis();
+        long now = settings.now != null ? settings.now : System.currentTimeMillis();
         int tz = java.util.TimeZone.getDefault().getOffset(now) / 60000;
         // Within the range of timezones.
         c.implicitTz = Math.abs(tz) <= 14 * 60 ? tz : 0;
@@ -5988,7 +7405,7 @@ public final class XPath31
         if (settings == null) settings = new Settings();
         Expr e = compileWithVariables(expr, settings);
         Ctx c = new Ctx();
-        initClock(c);
+        initClock(c, settings);
         c.externals = new Seq[settings.variables.size()];
         for (int i = 0; i < c.externals.length; i++) c.externals[i] = externalEval(c, settings.variables.get(i), settings);
         return run(c, e, context);

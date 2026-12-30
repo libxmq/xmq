@@ -43,6 +43,9 @@ import org.libxmq.imp.xml.xpath31.XPath31.Settings;
  */
 public final class Qt3Runner
 {
+    // QT3_NOW is the current time, so that the results can be compared with those of qt3_runner.c.
+    private static final Long NOW = System.getenv("QT3_NOW") != null ? Long.valueOf(System.getenv("QT3_NOW")) * 1000 : null;
+
     /** An environment element and the directory that its file references are relative to. */
     private static final class Env
     {
@@ -271,7 +274,10 @@ public final class Qt3Runner
 
     private static double toDouble(Item it)
     {
-        return it.dec != null ? XPath31Decimal.toDouble(it.dec) : it.d;
+        if (it.dec != null) return XPath31Decimal.toDouble(it.dec);
+        // The text of an xs:float as a double, as qt3_runner.c does: 1.01 is not the value of the float.
+        boolean isFloat = XPath31.primitive(it.t) == XPath31.FLOAT && !Double.isNaN(it.d) && !Double.isInfinite(it.d);
+        return isFloat ? Double.parseDouble(XPath31.toString(it)) : it.d;
     }
 
     private static boolean itemsEqual(Item a, Item b, boolean nanEqual)
@@ -802,6 +808,8 @@ public final class Qt3Runner
                 XPath31.Variable var = new XPath31.Variable();
                 var.local = role.substring(1);
                 var.node = XmlDomApi.domDocument(doc);
+                // The order of the trees, the same as in qt3_runner.c.
+                XmlDomApi.nodeSetLine(var.node, -1000000 - settings.variables.size());
                 settings.variables.add(var);
             }
             else if (n.equals("static-base-uri") && uri != null)
@@ -881,6 +889,7 @@ public final class Qt3Runner
     private void evaluateCase(String key, XmlNode tc, List<Env> setEnvs, List<Env> catEnvs, String setDir, boolean applies) throws Stop
     {
         Settings settings = new Settings();
+        settings.now = NOW;
         // Without a static-base-uri in the environment the static base URI is the directory
         // of the test set.
         settings.baseUri = fileUri(setDir) + "/";

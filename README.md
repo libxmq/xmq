@@ -321,6 +321,15 @@ Or override them both, since the CSS contains both light and dark.
 XMQ_BG=light XMQ_THEME=light+BG=#ffffff,dark+BG=#000000 ./xmq foo.xmq :br
 ```
 
+## Known discrepancies between xmq and xmqj
+
+`xmqj` is the Java version of `xmq` and is meant to give the same output. A known discrepancy is:
+
+- The last digit of the XPath 3.1 functions in `math:*` (`math:sin`, `math:exp`, `math:atan2`...). `xmq` uses the C library
+  and `xmqj` the JDK, which round some results differently: `math:atan2(6.0, 9.8)` is 0.5493744847715509 in `xmq` and
+  0.5493744847715508 in `xmqj`. `xmq` can also differ between platforms. `math:sqrt` and all arithmetic with `+`, `-`, `*`
+  and `div` are the same. (The XPath 3.1 commands are not in `xmqj` yet.)
+
 ## Using xmq.h and xmq.c in your program
 
 If you want to add support for xmq to your program, just copy paste

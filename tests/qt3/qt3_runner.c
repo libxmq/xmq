@@ -41,6 +41,19 @@
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
+#include<time.h>
+
+/** Used by the library instead of the function of the C library: the current time is QT3_NOW when
+    it is set, so that the results can be compared with those of Qt3Runner.java. */
+time_t time(time_t *t)
+{
+    const char *fixed = getenv("QT3_NOW");
+    struct timespec now = { 0, 0 };
+    if (fixed) now.tv_sec = (time_t)atoll(fixed);
+    else clock_gettime(CLOCK_REALTIME, &now);
+    if (t) *t = now.tv_sec;
+    return now.tv_sec;
+}
 
 #ifdef QT3_AST
 /** The syntax tree of the expression as text, malloced, or NULL and the error (ast_text.c). */
@@ -1063,6 +1076,8 @@ static bool setup_env(Env *env, XMQDoc **context, Xp3Settings *settings, XmlXPat
             memset(var, 0, sizeof(*var));
             var->local = role + 1;
             var->node = xml_dom_document(dom);
+            // The order of the trees, which else depends on their addresses.
+            xml_node_set_line(var->node, -1000000 - (int)settings->num_variables);
             settings->variables = vars;
             settings->num_variables++;
             continue;
