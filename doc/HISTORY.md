@@ -842,3 +842,8 @@ The LL(*) interpreter, the Earley parser and `xmqj --traceixml`, which showed th
 
 The compiler of select3 is ported to Java: the syntax tree, the names and types and the static errors. `make test_qt3j`
 runs the QT3 suite with `xmqj` and compares each case with `xmq`, the 21434 trees and errors are the same. No evaluation yet.
+
+## 2026-12-30 The paths, operators and control of XPath 3.1 in xmqj
+
+The evaluator of select3 in Java has axes, predicates, arithmetic, comparisons, sets, ranges, `if`, `for`, `let`, `some`,
+`every`, casts and `instance of`. 8058 of the 18648 QT3 cases give the same as `xmq`, the others need functions not ported yet.
