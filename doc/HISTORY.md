@@ -862,3 +862,8 @@ The evaluator of select3 in Java has the functions of sequences, strings, number
 
 `matches`, `replace`, `tokenize`, `analyze-string`, the UCA collation, `upper-case` and `normalize-unicode` in Java, with
 the tables of C. A regular expression with too deep nesting is an error in xmq, it was a crash.
+
+## 2026-12-30 Json, documents and the environment of XPath 3.1 in xmqj
+
+`parse-json`, `json-to-xml`, `xml-to-json`, `doc`, `parse-xml`, `unparsed-text`, uris, collections and random numbers in Java. 17901
+of the 18648 QT3 cases give the same as `xmq`. In xmq `parse-json` no longer accepts a string that ends with a backslash.

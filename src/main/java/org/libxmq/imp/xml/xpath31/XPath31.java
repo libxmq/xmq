@@ -18,8 +18,11 @@ import java.util.function.IntPredicate;
 import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
+import org.libxmq.imp.xml.XmlEntityExpander;
 import org.libxmq.imp.xml.XmlNode;
 import org.libxmq.imp.xml.XmlNs;
+import org.libxmq.imp.xml.XmlParseException;
+import org.libxmq.imp.xml.XmlParser;
 import org.libxmq.imp.xml.xpath31.XPath31DateTime.DateTime;
 import org.libxmq.imp.xml.xpath31.XPath31DateTime.Duration;
 import org.libxmq.imp.xml.xpath31.XPath31Decimal.Dec;
@@ -687,6 +690,13 @@ public final class XPath31
         String file;
     }
 
+    /** A document (Xp3Document) that fn:doc returns for the URI uri. */
+    static final class Document
+    {
+        String uri;
+        XmlNode document;
+    }
+
     /** A collection (Xp3Collection), the uri is "" for the default collection. */
     static final class Collection
     {
@@ -702,6 +712,7 @@ public final class XPath31
         final List<Variable> variables = new ArrayList<>();
         final List<NamedDecimalFormat> decimalFormats = new ArrayList<>();
         final List<Resource> resources = new ArrayList<>();
+        final List<Document> documents = new ArrayList<>();
         final List<Collection> collections = new ArrayList<>();
         /** The static base URI, an absolute URI, or null for none. */
         String baseUri;
@@ -717,6 +728,8 @@ public final class XPath31
         Names names;
         /** The current time in milliseconds since 1970, null for the clock. */
         Long now;
+        /** The seed of fn:random-number-generator() without a seed, null for a new one in every evaluation. */
+        Long randomSeed;
     }
 
     /** A function of the host (Xp3HostFunction). */
@@ -795,6 +808,7 @@ public final class XPath31
     static final int FI_CONSTRUCTOR = 1;  // xs:T#1, def is the cast.
     static final int FI_INLINE = 2;       // def is the inline function expression.
     static final int FI_PARTIAL = 3;      // base with some of its arguments.
+    static final int FI_RANDOM = 4;       // next (arity 0) or permute (arity 1) of fn:random-number-generator.
 
     /** A function item (Xp3Fn). */
     static final class Fn
@@ -808,6 +822,7 @@ public final class XPath31
         Item base;                    // The function of a partial application, with its arguments,
         Seq[] args;                   // null for those that the new function takes.
         Static st;                    // The static context where the item was made.
+        long randomState;             // FI_RANDOM: the state of the generator.
     }
 
     // The syntax tree //////////////////////////////////////////////////////////////////////////
@@ -951,6 +966,15 @@ public final class XPath31
         final Map<String, XPath31Regex> regexes = new HashMap<>();
         // The document that holds the nodes made by the evaluation (fn:analyze-string).
         XmlDocument constructed;
+        // The resources, documents and collections of the settings.
+        Settings settings = new Settings();
+        // The documents that fn:doc and fn:collection have read.
+        final List<Document> loaded = new ArrayList<>();
+        // The documents of fn:parse-xml and fn:json-to-xml, with their base URI.
+        final Map<XmlNode, String> parsed = new IdentityHashMap<>();
+        // The document of the context node, fn:doc of its URI returns it.
+        XmlNode contextDoc;
+        Long randomSeed;
     }
 
     // xp3_predeclared
@@ -4651,6 +4675,14 @@ public final class XPath31
                 // xs:NMTOKENS#1 and the other list constructors return a sequence of the item type.
                 r[1] = newSeqtype(ST_ATOMIC, fn.def.type, fn.def.list ? '*' : '?');
                 return r;
+            case FI_RANDOM:
+                // next is function() as map(xs:string, item()), permute function(item()*) as item()*.
+                if (fn.arity == 0)
+                {
+                    r[0] = newSeqtype(ST_MAP, STRING, (char)0);
+                    r[0].ret = newSeqtype(ST_ITEM, 0, (char)0);
+                }
+                return r;
             default:
             {
                 SeqType[] base = signature(fn.base);
@@ -4928,6 +4960,9 @@ public final class XPath31
                     r = callFunction(c, fn.base, all);
                     break;
                 }
+                case FI_RANDOM:
+                    r = randomCall(c, fn, args);
+                    break;
                 default:
                 {
                     // A copy of the call with the values as arguments, in the focus of the reference.
@@ -7356,6 +7391,1193 @@ public final class XPath31
         appendText(dom, nm, s, from, to);
     }
 
+    // Json //////////////////////////////////////////////////////////////////////////////////
+
+    /** The number of bytes in UTF-8 of the first end chars of s. */
+    static int utf8Length(String s, int end)
+    {
+        int n = 0;
+        for (int i = 0; i < end; i++)
+        {
+            char c = s.charAt(i);
+            // A surrogate pair is 4 bytes.
+            n += c < 0x80 ? 1 : (c < 0x800 || Character.isSurrogate(c) ? 2 : 3);
+        }
+        return n;
+    }
+
+    /** The value of an option in the options map, null when the map (that can be null) does not have it. */
+    // xp3_option
+    private static Seq option(Ctx c, XMap m, String name)
+    {
+        MapEntry e = m != null ? mapFind(c, m, stringItem(STRING, name)) : null;
+        return e != null ? e.value : null;
+    }
+
+    // xp3_option_what
+    private static String optionWhat(String name, String fn)
+    {
+        return cutBytes("option " + name + " of fn:" + fn, 127);
+    }
+
+    /** An option of type xs:boolean, or xs:boolean? when optional (the empty sequence gives the
+        default). */
+    // xp3_option_boolean
+    static boolean optionBoolean(Ctx c, XMap m, String name, boolean optional, boolean def, String fn)
+    {
+        Seq v = option(c, m, name);
+        if (v == null) return def;
+        Seq s = coerce(c, v, newSeqtype(ST_ATOMIC, BOOLEAN, optional ? '?' : 0), optionWhat(name, fn));
+        return s.n() > 0 ? s.get(0).b : def;
+    }
+
+    /** An option of type xs:string, or xs:string? when optional, null when it is not given. */
+    // xp3_option_string
+    static String optionString(Ctx c, XMap m, String name, boolean optional, String fn)
+    {
+        Seq v = option(c, m, name);
+        if (v == null) return null;
+        Seq s = coerce(c, v, newSeqtype(ST_ATOMIC, STRING, optional ? '?' : 0), optionWhat(name, fn));
+        return s.n() > 0 ? s.get(0).s : null;
+    }
+
+    // What to do with the duplicate keys of a JSON object.
+    private static final int DUP_REJECT = 0, DUP_USE_FIRST = 1, DUP_USE_LAST = 2, DUP_RETAIN = 3;
+
+    /** Xp3JsonOptions. */
+    private static final class JsonOptions
+    {
+        boolean liberal;
+        boolean escape;
+        Item fallback;   // null for none.
+        int duplicates;
+    }
+
+    /** The options of parse-json and json-doc, or of json-to-xml, in argument i. */
+    // xp3_json_options
+    private static JsonOptions jsonOptions(Ctx c, Ast a, Focus f, int i)
+    {
+        boolean toXml = a.op == FN_JSON_TO_XML;
+        String fn = a.local;
+        XMap m = a.kids.size() > i ? argMap(c, a, i, f) : null;
+        JsonOptions o = new JsonOptions();
+        o.liberal = optionBoolean(c, m, "liberal", false, false, fn);
+        o.escape = optionBoolean(c, m, "escape", false, false, fn);
+        boolean validate = toXml && optionBoolean(c, m, "validate", false, false, fn);
+        String dup = optionString(c, m, "duplicates", false, fn);
+        o.duplicates = toXml ? (validate ? DUP_REJECT : DUP_RETAIN) : DUP_USE_FIRST;
+        if (dup != null)
+        {
+            if (dup.equals("reject")) o.duplicates = DUP_REJECT;
+            else if (dup.equals("use-first")) o.duplicates = DUP_USE_FIRST;
+            else if (!toXml && dup.equals("use-last")) o.duplicates = DUP_USE_LAST;
+            else if (toXml && dup.equals("retain") && !validate) o.duplicates = DUP_RETAIN;
+            else throw raise("FOJS0005", "\"" + dup + "\" is not a valid value of the option duplicates of fn:" + fn);
+        }
+        Seq fb = option(c, m, "fallback");
+        if (fb != null)
+        {
+            SeqType st = newSeqtype(ST_FUNCTION, 0, (char)0);
+            st.params.add(null);
+            Seq s = coerce(c, fb, st, optionWhat("fallback", fn));
+            if (o.escape) throw raise("FOJS0005", "fn:" + fn + " cannot have both the option fallback and escape true()");
+            o.fallback = s.get(0);
+        }
+        if (validate) throw raise("FOJS0004", "fn:json-to-xml cannot validate, XPath 3.1 in xmq is not schema aware");
+        return o;
+    }
+
+    /** The text of a JSON string token: the escapes decoded, or with the option escape the
+        special characters escaped. A character that is not an XML character goes to the
+        fallback function, or becomes U+FFFD. */
+    // xp3_json_text
+    private static String jsonText(Ctx c, String raw, JsonOptions o)
+    {
+        StringBuilder b = new StringBuilder();
+        int n;
+        for (int p = 0; p < raw.length(); p += n)
+        {
+            int cp = XPath31Json.stringChar(raw, p);
+            n = XPath31Json.stringCharLength(raw, p);
+            boolean xmlOk = isXmlChar(cp);
+            if (o.escape)
+            {
+                if (cp < 0x20 || (cp >= 0x7F && cp <= 0x9F) || !xmlOk || cp == '\\')
+                {
+                    int two = "\b\f\n\r\t\\".indexOf(cp);
+                    if (two >= 0) b.append('\\').append("bfnrt\\".charAt(two));
+                    else b.append(String.format("\\u%04X", cp));
+                }
+                else b.appendCodePoint(cp);
+            }
+            else if (xmlOk) b.appendCodePoint(cp);
+            else if (o.fallback != null)
+            {
+                Seq r = callFunction(c, o.fallback, stringResult(raw.substring(p, p + n)));
+                r = coerce(c, r, newSeqtype(ST_ATOMIC, STRING, (char)0), "result of the fallback function");
+                b.append(r.get(0).s);
+            }
+            else b.append('\uFFFD');
+        }
+        return b.toString();
+    }
+
+    /** parse-json: a JSON value as an XDM value. */
+    // xp3_json_to_xdm
+    private static Seq jsonToXdm(Ctx c, XPath31Json.Value v, JsonOptions o)
+    {
+        switch (v.kind)
+        {
+            case XPath31Json.OBJECT:
+            {
+                XMap m = new XMap();
+                for (int i = 0; i < v.kids.size(); i++)
+                {
+                    Item key = stringItem(STRING, jsonText(c, v.keys.get(i), o));
+                    if (mapFind(c, m, key) != null)
+                    {
+                        if (o.duplicates == DUP_REJECT) throw raise("FOJS0003", "the JSON object has the key \"" + key.s + "\" twice");
+                        if (o.duplicates == DUP_USE_FIRST) continue;
+                    }
+                    mapSet(c, m, key, jsonToXdm(c, v.kids.get(i), o));
+                }
+                return seq1(mapItem(m));
+            }
+            case XPath31Json.ARRAY:
+            {
+                Seq[] members = new Seq[v.kids.size()];
+                for (int i = 0; i < members.length; i++) members[i] = jsonToXdm(c, v.kids.get(i), o);
+                return seq1(arrayItem(members));
+            }
+            case XPath31Json.STRING: return stringResult(jsonText(c, v.text, o));
+            case XPath31Json.NUMBER: return seq1(doubleItem(DOUBLE, parseDouble(v.text)));
+            case XPath31Json.TRUE:
+            case XPath31Json.FALSE: return seq1(booleanItem(v.kind == XPath31Json.TRUE));
+            default: return new Seq();
+        }
+    }
+
+    /** Keep a document made by the evaluation. */
+    // xp3_keep_doc
+    private static void keepDoc(Ctx c, XmlDocument dom)
+    {
+        numberTree(c, XmlDomApi.domDocument(dom));
+    }
+
+    private static final String[] JSON_NAMES = { "map", "array", "string", "number", "boolean", "boolean", "null" };
+
+    /** json-to-xml: the element of a JSON value. */
+    // xp3_json_element
+    private static XmlNode jsonElement(Ctx c, XmlDocument dom, XmlNs ns, XPath31Json.Value v, JsonOptions o)
+    {
+        XmlNode e = XmlDomApi.nodeNewElement(dom, JSON_NAMES[v.kind], ns);
+        if (ns == null)
+        {
+            // The outermost element declares the fn namespace as the default namespace.
+            XmlDomApi.domSetRootElement(dom, e);
+            ns = XmlDomApi.nsDeclare(e, null, FN_NS);
+            XmlDomApi.nodeSetNs(e, ns);
+        }
+        switch (v.kind)
+        {
+            case XPath31Json.OBJECT:
+            {
+                Set<String> seen = new HashSet<>();
+                for (int i = 0; i < v.kids.size(); i++)
+                {
+                    String key = jsonText(c, v.keys.get(i), o);
+                    if (!seen.add(key))
+                    {
+                        if (o.duplicates == DUP_REJECT) throw raise("FOJS0003", "the JSON object has the key \"" + key + "\" twice");
+                        if (o.duplicates == DUP_USE_FIRST) continue;
+                    }
+                    XmlNode kid = jsonElement(c, dom, ns, v.kids.get(i), o);
+                    XmlDomApi.nodeAppendChild(e, kid);
+                    XmlDomApi.nodeAppendAttr(kid, "key", null, key);
+                    if (o.escape && key.indexOf('\\') >= 0) XmlDomApi.nodeAppendAttr(kid, "escaped-key", null, "true");
+                }
+                break;
+            }
+            case XPath31Json.ARRAY:
+                for (XPath31Json.Value kid : v.kids) XmlDomApi.nodeAppendChild(e, jsonElement(c, dom, ns, kid, o));
+                break;
+            case XPath31Json.STRING:
+            {
+                String s = jsonText(c, v.text, o);
+                if (!s.isEmpty()) XmlDomApi.nodeAppendChild(e, XmlDomApi.nodeNewText(dom, s));
+                if (o.escape && s.indexOf('\\') >= 0) XmlDomApi.nodeAppendAttr(e, "escaped", null, "true");
+                break;
+            }
+            case XPath31Json.NUMBER:
+                XmlDomApi.nodeAppendChild(e, XmlDomApi.nodeNewText(dom, v.text));
+                break;
+            case XPath31Json.TRUE:
+            case XPath31Json.FALSE:
+                XmlDomApi.nodeAppendChild(e, XmlDomApi.nodeNewText(dom, v.kind == XPath31Json.TRUE ? "true" : "false"));
+                break;
+            default:
+                break;
+        }
+        return e;
+    }
+
+    /** The bytes of a file as characters, with its byte order mark removed (Xp3 reads them in two places). */
+    private static final class Decoder
+    {
+        // The encodings, xp3_text_encoding.
+        static final int UTF8 = 1, UTF16LE = 3, UTF16BE = 4, LATIN1 = 5, ASCII = 6, UTF32LE = 7, UTF32BE = 8;
+        static final long INVALID = -1; // Not a valid character.
+        static final long PARTIAL = -2; // The bytes end inside a code unit.
+
+        final byte[] s;
+        int i;
+
+        Decoder(byte[] s)
+        {
+            this.s = s;
+        }
+
+        boolean starts(int... bytes)
+        {
+            if (s.length < bytes.length) return false;
+            for (int k = 0; k < bytes.length; k++) if ((s[k] & 255) != bytes[k]) return false;
+            return true;
+        }
+
+        private int unit16(boolean big)
+        {
+            return big ? (s[i] & 255) << 8 | (s[i + 1] & 255) : (s[i + 1] & 255) << 8 | (s[i] & 255);
+        }
+
+        /** The next character of the encoding, a number above 0x10FFFF is possible in UTF-32. */
+        long next(int enc)
+        {
+            int left = s.length - i;
+            switch (enc)
+            {
+                case UTF32LE:
+                case UTF32BE:
+                {
+                    if (left < 4) return PARTIAL;
+                    long v = 0;
+                    for (int k = 0; k < 4; k++) v = v << 8 | (s[i + (enc == UTF32BE ? k : 3 - k)] & 255);
+                    i += 4;
+                    return v;
+                }
+                case UTF16LE:
+                case UTF16BE:
+                {
+                    if (left < 2) return PARTIAL;
+                    int hi = unit16(enc == UTF16BE);
+                    i += 2;
+                    if (hi < 0xD800 || hi > 0xDBFF || left < 4) return hi;
+                    int lo = unit16(enc == UTF16BE);
+                    if (lo < 0xDC00 || lo > 0xDFFF) return hi;
+                    i += 2;
+                    return Character.toCodePoint((char)hi, (char)lo);
+                }
+                case LATIN1: return s[i++] & 255;
+                case ASCII: return s[i] >= 0 ? s[i++] : INVALID;
+                default: return nextUtf8(left);
+            }
+        }
+
+        // xp3_utf8_decode
+        private long nextUtf8(int left)
+        {
+            int c0 = s[i] & 255;
+            int len, v, min;
+            if (c0 < 0x80)
+            {
+                i++;
+                return c0;
+            }
+            if (c0 >= 0xC2 && c0 < 0xE0) { len = 2; v = c0 & 0x1F; min = 0x80; }
+            else if (c0 >= 0xE0 && c0 < 0xF0) { len = 3; v = c0 & 0x0F; min = 0x800; }
+            else if (c0 >= 0xF0 && c0 < 0xF5) { len = 4; v = c0 & 0x07; min = 0x10000; }
+            else return INVALID;
+            if (left < len) return INVALID;
+            for (int k = 1; k < len; k++)
+            {
+                if ((s[i + k] & 0xC0) != 0x80) return INVALID;
+                v = v << 6 | (s[i + k] & 0x3F);
+            }
+            if (v < min || v > 0x10FFFF || (v >= 0xD800 && v <= 0xDFFF)) return INVALID;
+            i += len;
+            return v;
+        }
+    }
+
+    /** Read the resource of json-doc: a resource of the settings, or a file given as a relative path
+        or a file: URI. The encoding is UTF-8, or UTF-16 or UTF-32 with a byte order mark. A
+        character that is not an XML character is replaced by its JSON escape. FOUT1170 when it
+        cannot be read, FOUT1190 when it cannot be decoded. */
+    // xp3_read_resource
+    private static String readResource(Ctx c, String href)
+    {
+        if (href.indexOf('#') >= 0) throw raise("FOUT1170", "the URI \"" + href + "\" has a fragment identifier");
+        for (int i = 0; i < href.length(); i++)
+        {
+            if (href.charAt(i) == '%' && !(i + 2 < href.length() && hexDigit(href.charAt(i + 1)) >= 0 && hexDigit(href.charAt(i + 2)) >= 0))
+            {
+                throw raise("FOUT1170", "\"" + href + "\" is not a valid URI");
+            }
+        }
+        String file = null;
+        for (Resource r : c.settings.resources) if (r.uri.equals(href)) file = r.file;
+        if (file == null)
+        {
+            int colon = href.indexOf(':'), slash = href.indexOf('/');
+            boolean scheme = colon > 0 && (slash < 0 || colon < slash);
+            if (!scheme) file = href;
+            else if (href.startsWith("file://")) file = href.substring(7);
+            else if (href.startsWith("file:")) file = href.substring(5);
+            else throw raise("FOUT1170", "the resource \"" + href + "\" cannot be read, only local files can be read");
+        }
+        byte[] raw = file.isEmpty() ? null : readFile(file);
+        if (raw == null) throw raise("FOUT1170", "the resource \"" + href + "\" cannot be read");
+        Decoder d = new Decoder(raw);
+        int enc = Decoder.UTF8;
+        String name = "UTF-8";
+        if (d.starts(0, 0, 0xFE, 0xFF)) { enc = Decoder.UTF32BE; d.i = 4; name = "UTF-32"; }
+        else if (d.starts(0xFF, 0xFE, 0, 0)) { enc = Decoder.UTF32LE; d.i = 4; name = "UTF-32"; }
+        else if (d.starts(0xFE, 0xFF)) { enc = Decoder.UTF16BE; d.i = 2; name = "UTF-16"; }
+        else if (d.starts(0xFF, 0xFE)) { enc = Decoder.UTF16LE; d.i = 2; name = "UTF-16"; }
+        else if (d.starts(0xEF, 0xBB, 0xBF)) d.i = 3;
+        StringBuilder b = new StringBuilder();
+        while (d.i < raw.length)
+        {
+            long cp = d.next(enc);
+            if (cp < 0) throw raise("FOUT1190", "the resource \"" + href + "\" is not valid " + name);
+            if (cp > 0x10FFFF) throw raise("FOUT1190", "the resource \"" + href + "\" cannot be decoded");
+            if (!isXmlChar(cp) && cp <= 0xFFFF) b.append(String.format("\\u%04X", cp));
+            else b.appendCodePoint((int)cp);
+        }
+        return b.toString();
+    }
+
+    // xml-to-json //////////////////////////////////////////////////////////////////////////
+
+    private static final List<String> JSON_KINDS = Arrays.asList("map", "array", "string", "number", "boolean", "null");
+
+    // xp3_json_kind_of
+    private static int jsonKindOf(XmlNode e)
+    {
+        if (XmlDomApi.nodeKind(e) != XmlDomApi.ELEMENT || !FN_NS.equals(XmlDomApi.nodeNsUri(e))) return -1;
+        return JSON_KINDS.indexOf(XmlDomApi.nodeName(e));
+    }
+
+    /** An xs:boolean in the lexical space, whitespace collapsed: 1 true, 0 false, -1 invalid. */
+    // xp3_xsd_boolean
+    private static int xsdBoolean(String s)
+    {
+        String t = trim(s);
+        if (t.equals("true") || t.equals("1")) return 1;
+        if (t.equals("false") || t.equals("0")) return 0;
+        return -1;
+    }
+
+    /** Check the JSON escapes of an escaped string or key, FOJS0007 for an invalid one. Returns
+        the text with the escapes decoded, for comparing keys. */
+    // xp3_check_escapes
+    private static String checkEscapes(String s)
+    {
+        StringBuilder b = new StringBuilder();
+        for (int p = 0; p < s.length(); p += XPath31Json.stringCharLength(s, p))
+        {
+            if (s.charAt(p) == '\\')
+            {
+                char e = p + 1 < s.length() ? s.charAt(p + 1) : 0;
+                boolean ok = "\"\\/bfnrtu".indexOf(e) >= 0 && (e != 'u' || XPath31Json.hex4(s, p + 2) >= 0);
+                if (!ok) throw raise("FOJS0007", "the escaped string \"" + s + "\" has an invalid JSON escape");
+            }
+            b.appendCodePoint(XPath31Json.stringChar(s, p));
+        }
+        return b.toString();
+    }
+
+    /** Append a string of xml-to-json in quotes: escaped means that its JSON escapes are kept. */
+    // xp3_json_quote_x2j
+    private static void jsonQuoteX2j(StringBuilder b, String s, boolean escaped)
+    {
+        b.append('"');
+        for (int p = 0; p < s.length(); p++)
+        {
+            char ch = s.charAt(p);
+            if (escaped && ch == '\\')
+            {
+                int n = s.charAt(p + 1) == 'u' ? 6 : 2;
+                b.append(s, p, p + n);
+                p += n - 1;
+                continue;
+            }
+            // The solidus is escaped also in an unescaped string (F&O bug 29665).
+            int two = "\"\\\b\f\n\r\t/".indexOf(ch);
+            if (two >= 0) b.append('\\').append("\"\\bfnrt/".charAt(two));
+            else if (ch <= 31 || (ch >= 127 && ch <= 159)) b.append(String.format("\\u%04X", (int)ch));
+            else b.append(ch);
+        }
+        b.append('"');
+    }
+
+    private static boolean isText(XmlNode n)
+    {
+        return XmlDomApi.nodeKind(n) == XmlDomApi.TEXT || XmlDomApi.nodeKind(n) == XmlDomApi.CDATA;
+    }
+
+    private static boolean isCommentOrPi(XmlNode n)
+    {
+        return XmlDomApi.nodeKind(n) == XmlDomApi.COMMENT || XmlDomApi.nodeKind(n) == XmlDomApi.PI;
+    }
+
+    /** The text content of a string, number, boolean or null element: no element children
+        (FOJS0006), comments and processing instructions are skipped. */
+    // xp3_x2j_text
+    private static String x2jText(XmlNode e)
+    {
+        StringBuilder b = new StringBuilder();
+        for (XmlNode k = firstChild(e); k != null; k = nextSibling(k))
+        {
+            if (XmlDomApi.nodeKind(k) == XmlDomApi.ELEMENT)
+            {
+                throw raise("FOJS0006", "the " + XmlDomApi.nodeName(e) + " element of fn:xml-to-json cannot have element children");
+            }
+            if (isText(k)) b.append(stringValue(k));
+        }
+        return b.toString();
+    }
+
+    private static String attrValue(XmlNode e, String name)
+    {
+        XmlAttr at = XmlDomApi.nodeKind(e) == XmlDomApi.ELEMENT ? XmlDomApi.nodeGetAttr(e, name, null) : null;
+        return at != null ? stringValue(XmlDomApi.attrNode(at)) : null;
+    }
+
+    // xp3_x2j
+    private static void x2j(Ctx c, StringBuilder b, XmlNode e, int parent, int depth)
+    {
+        if (depth > MAX_DEPTH) throw raise("XPDY0130", "the input of fn:xml-to-json is nested deeper than " + MAX_DEPTH + " levels");
+        int kind = jsonKindOf(e);
+        String name = XmlDomApi.nodeName(e);
+        if (kind < 0) throw raise("FOJS0006", "the element " + name + " is not an element of the XML representation of JSON");
+        // The attributes: key and escaped-key in a map (or on the outermost element), escaped on
+        // a string, no others in no namespace or the fn namespace.
+        boolean escaped = false;
+        for (XmlAttr at = XmlDomApi.nodeFirstAttr(e); at != null; at = XmlDomApi.attrNext(at))
+        {
+            XmlNode an = XmlDomApi.attrNode(at);
+            String auri = XmlDomApi.nodeNsUri(an);
+            String aname = XmlDomApi.nodeName(an);
+            boolean noUri = auri == null || auri.isEmpty();
+            if (!noUri && !auri.equals(FN_NS)) continue;
+            boolean ok = false;
+            if (noUri)
+            {
+                if (aname.equals("key")) ok = parent != 2;
+                else if (aname.equals("escaped-key")) ok = parent != 2 && xsdBoolean(stringValue(an)) >= 0;
+                else if (aname.equals("escaped") && kind == 2)
+                {
+                    int v = xsdBoolean(stringValue(an));
+                    ok = v >= 0;
+                    escaped = v == 1;
+                }
+            }
+            if (!ok) throw raise("FOJS0006", "the attribute " + aname + " is not allowed on the " + name + " element of fn:xml-to-json");
+        }
+        if (parent == 1 && attrValue(e, "key") == null)
+        {
+            throw raise("FOJS0006", "the " + name + " element in a map of fn:xml-to-json needs a key attribute");
+        }
+        if (kind == 0 || kind == 1)
+        {
+            b.append(kind == 0 ? '{' : '[');
+            Set<String> keys = new HashSet<>();
+            boolean first = true;
+            for (XmlNode k = firstChild(e); k != null; k = nextSibling(k))
+            {
+                if (isCommentOrPi(k)) continue;
+                if (isText(k))
+                {
+                    if (!trim(stringValue(k)).isEmpty()) throw raise("FOJS0006", "the " + name + " element of fn:xml-to-json cannot contain text");
+                    continue;
+                }
+                if (!first) b.append(',');
+                first = false;
+                if (kind == 0)
+                {
+                    String key = attrValue(k, "key");
+                    if (key == null) key = "";
+                    String ea = attrValue(k, "escaped-key");
+                    boolean keyEscaped = ea != null && xsdBoolean(ea) == 1;
+                    if (!keys.add(keyEscaped ? checkEscapes(key) : key))
+                    {
+                        throw raise("FOJS0006", "the map of fn:xml-to-json has the key \"" + key + "\" twice");
+                    }
+                    jsonQuoteX2j(b, key, keyEscaped);
+                    b.append(':');
+                }
+                x2j(c, b, k, kind == 0 ? 1 : 2, depth + 1);
+            }
+            b.append(kind == 0 ? '}' : ']');
+            return;
+        }
+        String text = x2jText(e);
+        switch (kind)
+        {
+            case 2:
+                if (escaped) checkEscapes(text);
+                jsonQuoteX2j(b, text, escaped);
+                break;
+            case 3:
+            {
+                Double d = parseDouble(text);
+                if (d == null || d.isInfinite() || d.isNaN())
+                {
+                    throw raise("FOJS0006", "the number element of fn:xml-to-json holds \"" + text + "\", which is not a finite xs:double");
+                }
+                b.append(doubleToString(d, false));
+                break;
+            }
+            case 4:
+            {
+                int v = xsdBoolean(text);
+                if (v < 0) throw raise("FOJS0006", "the boolean element of fn:xml-to-json holds \"" + text + "\", which is not an xs:boolean");
+                b.append(v == 1 ? "true" : "false");
+                break;
+            }
+            default:
+                for (XmlNode k = firstChild(e); k != null; k = nextSibling(k))
+                {
+                    if (!isCommentOrPi(k)) throw raise("FOJS0006", "the null element of fn:xml-to-json must be empty");
+                }
+                b.append("null");
+        }
+    }
+
+    // xp3_eval_json_function
+    private static Seq evalJsonFunction(Ctx c, Ast a, Focus f)
+    {
+        switch (a.op)
+        {
+            case FN_PARSE_JSON:
+            case FN_JSON_DOC:
+            case FN_JSON_TO_XML:
+            {
+                String arg = argStringOpt(c, a, 0, f);
+                JsonOptions o = jsonOptions(c, a, f, 1);
+                if (arg == null) return new Seq();
+                if (a.op == FN_JSON_DOC) arg = readResource(c, arg);
+                XPath31Json.Value v;
+                try
+                {
+                    v = XPath31Json.parse(arg, o.liberal);
+                }
+                catch (XPath31Json.JsonError e)
+                {
+                    throw raise(e.depth ? "XPDY0130" : "FOJS0001", "fn:" + a.local + ": " + e.getMessage());
+                }
+                if (a.op != FN_JSON_TO_XML) return jsonToXdm(c, v, o);
+                XmlDocument dom = XmlDomApi.domNew();
+                keepDoc(c, dom);
+                keepParsed(c, dom);
+                jsonElement(c, dom, null, v, o);
+                return seq1(nodeItem(XmlDomApi.domDocument(dom)));
+            }
+            case FN_XML_TO_JSON:
+            {
+                XmlNode n = argNodeOpt(c, a, 0, f);
+                XMap m = a.kids.size() > 1 ? argMap(c, a, 1, f) : null;
+                optionBoolean(c, m, "indent", false, false, "xml-to-json");
+                if (n == null) return new Seq();
+                if (XmlDomApi.nodeKind(n) == XmlDomApi.DOCUMENT)
+                {
+                    XmlNode only = null;
+                    for (XmlNode k = firstChild(n); k != null; k = nextSibling(k))
+                    {
+                        boolean element = XmlDomApi.nodeKind(k) == XmlDomApi.ELEMENT;
+                        if (isText(k) || (element && only != null))
+                        {
+                            throw raise("FOJS0006", "the document of fn:xml-to-json must have one element and no text");
+                        }
+                        if (element) only = k;
+                    }
+                    if (only == null) throw raise("FOJS0006", "the document of fn:xml-to-json has no element");
+                    n = only;
+                }
+                if (XmlDomApi.nodeKind(n) != XmlDomApi.ELEMENT) throw raise("FOJS0006", "the input of fn:xml-to-json is not a document or element node");
+                StringBuilder b = new StringBuilder();
+                x2j(c, b, n, 0, 0);
+                return stringResult(b.toString());
+            }
+            default: // FN_SERIALIZE
+                throw notImplementedFunction(a);
+        }
+    }
+
+    // Documents and the environment ////////////////////////////////////////////////////////
+
+    /** The URI href made absolute with the static base URI, href itself when it is absolute
+        or there is no base URI. */
+    // xp3_absolute_uri
+    private static String absoluteUri(Ctx c, String href)
+    {
+        return uriAbsolute(href) || c.st.baseUri == null ? href : uriResolve(href, c.st.baseUri);
+    }
+
+    /** The local file of an absolute URI (or a relative path when there is no base URI): a
+        resource of the settings, a file: URI or a path. null when it cannot be read. */
+    // xp3_uri_file
+    private static String uriFile(Ctx c, String href, String uri)
+    {
+        for (Resource r : c.settings.resources) if (r.uri.equals(uri) || r.uri.equals(href)) return r.file;
+        String path;
+        if (!uriAbsolute(uri)) path = uri;
+        else if (uri.startsWith("file://localhost/")) path = uri.substring(16);
+        else if (uri.startsWith("file:///")) path = uri.substring(7);
+        else if (uri.startsWith("file:/") && !uri.startsWith("file://")) path = uri.substring(5);
+        else return null;
+        path = path.substring(0, span(path, 0, "?#"));
+        if (path.isEmpty()) return null;
+        // The %XX escapes become bytes.
+        byte[] in = utf8(path);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        for (int i = 0; i < in.length; i++)
+        {
+            int hi = in[i] == '%' && i + 2 < in.length ? hexDigit(in[i + 1] & 255) : -1;
+            int lo = hi >= 0 ? hexDigit(in[i + 2] & 255) : -1;
+            if (lo >= 0)
+            {
+                out.write(hi << 4 | lo);
+                i += 2;
+            }
+            else out.write(in[i]);
+        }
+        // C ends the path at a zero byte.
+        String file = out.toString(StandardCharsets.UTF_8);
+        return file.indexOf(0) >= 0 ? file.substring(0, file.indexOf(0)) : file;
+    }
+
+    /** The bytes of a file, null when it cannot be read. */
+    // xp3_read_file
+    private static byte[] readFile(String file)
+    {
+        try
+        {
+            return java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(file));
+        }
+        catch (java.io.IOException | java.nio.file.InvalidPathException e)
+        {
+            return null;
+        }
+    }
+
+    /** Normalize the whitespace of the xml:id attributes, as XDM 3.1 asks (the xml:id processing). */
+    // xp3_normalize_xml_ids
+    private static void normalizeXmlIds(XmlDocument dom)
+    {
+        XmlNode n = XmlDomApi.domDocument(dom);
+        while (n != null)
+        {
+            for (XmlAttr a = XmlDomApi.nodeKind(n) == XmlDomApi.ELEMENT ? XmlDomApi.nodeFirstAttr(n) : null; a != null; a = XmlDomApi.attrNext(a))
+            {
+                XmlNode attr = XmlDomApi.attrNode(a);
+                if (!XmlDomApi.nodeName(attr).equals("id") || !XML_NS.equals(XmlDomApi.nodeNsUri(attr))) continue;
+                String value = stringValue(attr);
+                String normalized = normalizeSpace(value);
+                if (!value.equals(normalized)) XmlDomApi.nodeSetContent(attr, normalized);
+            }
+            XmlNode next = XmlDomApi.nodeFirstChild(n);
+            while (next == null && n != null)
+            {
+                next = XmlDomApi.nodeNext(n);
+                if (next == null) n = XmlDomApi.nodeParent(n);
+            }
+            n = next;
+        }
+    }
+
+    /** The text is not well-formed xml. */
+    private static final class NotWellFormed extends Exception
+    {
+        private static final long serialVersionUID = 1L;
+
+        NotWellFormed(String message)
+        {
+            super(message, null, false, false);
+        }
+    }
+
+    /** Parse an xml text into a document. A namespace error, that the parser recovers from, is an
+        error too. The internal entities are expanded. */
+    // xp3_parse_xml_text
+    private static XmlDocument parseXmlText(Ctx c, byte[] text) throws NotWellFormed
+    {
+        String[] nsError = new String[1];
+        // Keeps the first namespace error, without the line of the source and the ^ below it.
+        // xp3_parse_message
+        java.util.function.Consumer<String> messages = message ->
+        {
+            int at = message.indexOf("namespace error");
+            if (nsError[0] != null || at < 0 || message.contains("is not a valid URI")) return;
+            nsError[0] = message.substring(at, span(message, at, "\n"));
+        };
+        XmlDocument dom = null;
+        String error = null;
+        try
+        {
+            dom = XmlParser.parse(text, null, XmlParser.NOCDATA, messages);
+            // Not the name of the source in the messages.
+            XmlDomApi.domSetUrl(dom, null);
+            if (nsError[0] == null) XmlEntityExpander.expand(dom, null, text.length, XmlParser.NOCDATA, null, messages);
+        }
+        catch (XmlParseException e)
+        {
+            error = e.error;
+        }
+        if (nsError[0] != null) error = nsError[0];
+        if (error != null)
+        {
+            error = cutBytes(error, 199);
+            int n = error.length();
+            while (n > 0 && (error.charAt(n - 1) == '\n' || error.charAt(n - 1) == ' ')) n--;
+            throw new NotWellFormed(error.substring(0, n));
+        }
+        normalizeXmlIds(dom);
+        keepDoc(c, dom);
+        return dom;
+    }
+
+    /** Whether the URIs are the same, a file can be written with file:// before its path or without. */
+    // xp3_same_file
+    private static boolean sameFile(String a, String b)
+    {
+        if (a.startsWith("file:///")) a = a.substring(7);
+        if (b.startsWith("file:///")) b = b.substring(7);
+        return a.equals(b);
+    }
+
+    /** The document of an absolute URI: a document of the settings, one read before (so
+        that doc($u) is doc($u)), or the file read and parsed now. Raises when it cannot be read. */
+    // xp3_load_doc
+    private static XmlNode loadDoc(Ctx c, String href, String uri, String file)
+    {
+        for (Document d : c.settings.documents) if (d.uri.equals(uri) || d.uri.equals(href)) return d.document;
+        for (Document d : c.loaded) if (sameFile(d.uri, uri)) return d.document;
+        if (c.contextDoc != null)
+        {
+            String url = XmlDomApi.domUrl(XmlDomApi.nodeDom(c.contextDoc));
+            if (url != null && !url.isEmpty() && (url.equals(href) || absoluteUri(c, url).equals(uri))) return c.contextDoc;
+        }
+        if (file == null) file = uriFile(c, href, uri);
+        if (file == null) throw raise("FODC0002", "the document \"" + href + "\" cannot be read, only local files can be read");
+        byte[] text = readFile(file);
+        if (text == null) throw raise("FODC0002", "the document \"" + href + "\" cannot be read");
+        XmlDocument dom;
+        try
+        {
+            dom = parseXmlText(c, text);
+        }
+        catch (NotWellFormed e)
+        {
+            throw raise("FODC0002", "the document \"" + href + "\" is not well-formed: " + e.getMessage());
+        }
+        XmlDomApi.domSetUrl(dom, uri);
+        Document d = new Document();
+        d.uri = uri;
+        d.document = XmlDomApi.domDocument(dom);
+        c.loaded.add(d);
+        return d.document;
+    }
+
+    /** fn:doc and fn:doc-available: the document. */
+    // xp3_doc
+    private static XmlNode doc(Ctx c, String href)
+    {
+        if (!uriValid(href)) throw raise("FODC0005", "\"" + href + "\" is not a valid URI");
+        if (href.indexOf('#') >= 0) throw raise("FODC0005", "the URI \"" + href + "\" of fn:doc has a fragment identifier");
+        return loadDoc(c, href, absoluteUri(c, href), null);
+    }
+
+    private static final List<String> ENCODINGS = Arrays.asList("utf-8", "utf-16", "utf-16le", "utf-16be", "iso-8859-1", "us-ascii");
+
+    /** A name of an encoding of fn:unparsed-text, an encoding of Decoder (UTF-16 is big endian without a
+        byte order mark), 0 for an unknown one. */
+    // xp3_text_encoding
+    private static int textEncoding(String name)
+    {
+        StringBuilder lower = new StringBuilder(name);
+        for (int i = 0; i < name.length(); i++) if (name.charAt(i) >= 'A' && name.charAt(i) <= 'Z') lower.setCharAt(i, (char)(name.charAt(i) + 32));
+        int i = ENCODINGS.indexOf(lower.toString());
+        if (i >= 0) return i == 1 ? Decoder.UTF16BE : i + 1;
+        switch (name)
+        {
+            case "utf8": case "UTF8": return Decoder.UTF8;
+            case "latin1": case "ISO_8859-1": case "iso_8859-1": return Decoder.LATIN1;
+            case "ascii": case "ASCII": return Decoder.ASCII;
+            default: return 0;
+        }
+    }
+
+    /** The encoding of the xml declaration that the text starts with, when select3 knows it, else 0. */
+    private static int declaredEncoding(byte[] s)
+    {
+        String t = new String(s, 0, Math.min(s.length, 200), StandardCharsets.ISO_8859_1);
+        int end = t.indexOf('>');
+        if (end < 0) return 0;
+        t = t.substring(0, end);
+        if (t.indexOf(0) >= 0) t = t.substring(0, t.indexOf(0));
+        int e = t.indexOf("encoding");
+        if (e < 0) return 0;
+        e += 8;
+        while (e < t.length() && (isWs(t.charAt(e)) || t.charAt(e) == '=')) e++;
+        if (e == t.length() || (t.charAt(e) != '"' && t.charAt(e) != '\'')) return 0;
+        int close = t.indexOf(t.charAt(e), e + 1);
+        int k = close >= 0 ? textEncoding(t.substring(e + 1, close)) : 0;
+        return k == Decoder.UTF8 || k == Decoder.LATIN1 || k == Decoder.ASCII ? k : 0;
+    }
+
+    /** fn:unparsed-text: the text of the resource href. */
+    // xp3_unparsed_text
+    private static String unparsedText(Ctx c, String href, String encoding)
+    {
+        if (!uriValid(href)) throw raise("FOUT1170", "\"" + href + "\" is not a valid URI");
+        if (href.indexOf('#') >= 0) throw raise("FOUT1170", "the URI \"" + href + "\" of fn:unparsed-text has a fragment identifier");
+        String uri = absoluteUri(c, href);
+        if (!uriAbsolute(uri) && c.st.baseUri != null) throw raise("FOUT1170", "the URI \"" + href + "\" cannot be made absolute");
+        String file = uriFile(c, href, uri);
+        byte[] s = file != null ? readFile(file) : null;
+        if (s == null)
+        {
+            throw raise("FOUT1170", "the resource \"" + href + "\" cannot be read" + (file != null ? "" : ", only local files can be read"));
+        }
+        Decoder d = new Decoder(s);
+        int enc = Decoder.UTF8;
+        if (d.starts(0xEF, 0xBB, 0xBF)) d.i = 3;
+        else if (d.starts(0xFE, 0xFF)) { enc = Decoder.UTF16BE; d.i = 2; }
+        else if (d.starts(0xFF, 0xFE)) { enc = Decoder.UTF16LE; d.i = 2; }
+        else if (encoding != null)
+        {
+            enc = textEncoding(encoding);
+            if (enc == 0) throw raise("FOUT1190", "the encoding \"" + encoding + "\" is not supported");
+        }
+        else if (s.length >= 2 && s[0] == 0 && s[1] != 0) enc = Decoder.UTF16BE;
+        else if (s.length >= 2 && s[0] != 0 && s[1] == 0) enc = Decoder.UTF16LE;
+        else if (d.starts('<', '?', 'x', 'm', 'l') && s.length > 5)
+        {
+            int k = declaredEncoding(s);
+            if (k != 0) enc = k;
+        }
+        StringBuilder b = new StringBuilder();
+        while (d.i < s.length)
+        {
+            long cp = d.next(enc);
+            if (cp < 0) throw raise("FOUT1190", "the resource \"" + href + "\" cannot be decoded");
+            if (!isXmlChar(cp))
+            {
+                throw raise("FOUT1190", "the resource \"" + href + "\" has the character #x" + Long.toHexString(cp).toUpperCase(java.util.Locale.ROOT) +
+                            " that is not allowed in xml");
+            }
+            b.appendCodePoint((int)cp);
+        }
+        return b.toString();
+    }
+
+    /** A document of fn:parse-xml: its base URI is the static base URI. */
+    // xp3_keep_parsed
+    private static void keepParsed(Ctx c, XmlDocument dom)
+    {
+        c.parsed.put(XmlDomApi.domDocument(dom), c.st.baseUri);
+    }
+
+    /** The base URI of a node (XDM 3.1 section 5.2), null when it has none. */
+    // xp3_node_base_uri
+    private static String nodeBaseUri(Ctx c, XmlNode n)
+    {
+        if (XmlDomApi.nodeKind(n) == XmlDomApi.NAMESPACE) return null;
+        // The xml:base attributes that are relative, from the node and up to an absolute one or the document.
+        List<String> relative = new ArrayList<>();
+        String base = null;
+        for (; n != null && base == null; n = XmlDomApi.nodeParent(n))
+        {
+            if (XmlDomApi.nodeKind(n) == XmlDomApi.DOCUMENT)
+            {
+                if (c.parsed.containsKey(n)) base = c.parsed.get(n);
+                else
+                {
+                    String url = XmlDomApi.domUrl(XmlDomApi.nodeDom(n));
+                    base = url == null || url.isEmpty() ? null : absoluteUri(c, url);
+                }
+                break;
+            }
+            XmlAttr attr = XmlDomApi.nodeKind(n) == XmlDomApi.ELEMENT ? XmlDomApi.nodeGetAttr(n, "base", XML_NS) : null;
+            if (attr == null) continue;
+            String v = stringValue(XmlDomApi.attrNode(attr));
+            if (uriAbsolute(v)) base = v;
+            else relative.add(v);
+        }
+        for (int i = relative.size() - 1; i >= 0; i--)
+        {
+            String v = relative.get(i);
+            if (base != null) base = uriResolve(v, base);
+            else if (!v.isEmpty()) base = v;
+        }
+        return base;
+    }
+
+    /** The URI as xs:anyURI?. */
+    // xp3_uri_result
+    private static Seq uriResult(String uri)
+    {
+        return uri != null ? seq1(stringItem(ANYURI, uri)) : new Seq();
+    }
+
+    /** The collection with the URI (resolved), FODC0002 when there is none. */
+    // xp3_find_collection
+    private static Collection findCollection(Ctx c, Ast a, Focus f)
+    {
+        String href = a.kids.isEmpty() ? null : argStringOpt(c, a, 0, f);
+        if (href != null && !uriValid(href)) throw raise("FODC0004", "\"" + href + "\" is not a valid URI");
+        String uri = href != null ? absoluteUri(c, href) : "";
+        for (Collection col : c.settings.collections) if (col.uri.equals(uri) || col.uri.equals(href)) return col;
+        if (href == null) throw raise("FODC0002", "there is no default collection");
+        throw raise("FODC0002", "there is no collection \"" + href + "\"");
+    }
+
+    // Random numbers (fn:random-number-generator) with splitmix64: the state after n numbers is
+    // the first state + n * SPLITMIX.
+
+    private static final long SPLITMIX = 0x9E3779B97F4A7C15L;
+
+    /** The number of the state. */
+    // xp3_splitmix
+    private static long splitmix(long z)
+    {
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
+    /** The map of a generator with the state: number, next and permute. */
+    // xp3_random_generator
+    private static Seq randomGenerator(Ctx c, long state)
+    {
+        long s = state + SPLITMIX;
+        double number = (double)(splitmix(s) >>> 11) * (1.0 / 9007199254740992.0);
+        XMap m = new XMap();
+        mapSet(c, m, stringItem(STRING, "number"), seq1(doubleItem(DOUBLE, number)));
+        for (int arity = 0; arity < 2; arity++)
+        {
+            Fn fn = newFn(c, FI_RANDOM, arity);
+            fn.randomState = s;
+            mapSet(c, m, stringItem(STRING, arity == 1 ? "permute" : "next"), seq1(functionItem(fn)));
+        }
+        return seq1(mapItem(m));
+    }
+
+    /** A call of the next or permute function of a generator. */
+    // xp3_random_call
+    private static Seq randomCall(Ctx c, Fn fn, Seq[] args)
+    {
+        long s = fn.randomState;
+        if (fn.arity == 0) return randomGenerator(c, splitmix(s + SPLITMIX));
+        Seq r = new Seq();
+        r.it.addAll(args[0].it);
+        // Fisher-Yates with a stream of its own.
+        s ^= 0xD1B54A32D192ED03L;
+        for (int i = r.n(); i > 1; i--)
+        {
+            s += SPLITMIX;
+            Collections.swap(r.it, i - 1, (int)Long.remainderUnsigned(splitmix(s), i));
+        }
+        return r;
+    }
+
+    // xp3_fnv1a
+    private static long fnv1a(String s, long h)
+    {
+        for (byte b : utf8(s)) h = (h ^ (b & 255)) * 0x100000001B3L;
+        return h;
+    }
+
+    // xp3_eval_doc_function
+    private static Seq evalDocFunction(Ctx c, Ast a, Focus f)
+    {
+        switch (a.op)
+        {
+            case FN_DOC:
+            {
+                String href = argStringOpt(c, a, 0, f);
+                return href != null ? seq1(nodeItem(doc(c, href))) : new Seq();
+            }
+            case FN_DOC_AVAILABLE:
+            {
+                String href = argStringOpt(c, a, 0, f);
+                if (href == null) return seq1(booleanItem(false));
+                try
+                {
+                    doc(c, href);
+                    return seq1(booleanItem(true));
+                }
+                catch (XPath31Error e)
+                {
+                    return seq1(booleanItem(false));
+                }
+            }
+            case FN_DOCUMENT_URI:
+            {
+                XmlNode n = argNodeOpt(c, a, 0, f);
+                if (n == null || XmlDomApi.nodeKind(n) != XmlDomApi.DOCUMENT) return new Seq();
+                String url = XmlDomApi.domUrl(XmlDomApi.nodeDom(n));
+                if (url == null || url.isEmpty()) return new Seq();
+                String uri = absoluteUri(c, url);
+                return uriResult(uriAbsolute(uri) ? uri : null);
+            }
+            case FN_BASE_URI:
+            {
+                XmlNode n = argNodeOpt(c, a, 0, f);
+                return uriResult(n != null ? nodeBaseUri(c, n) : null);
+            }
+            case FN_STATIC_BASE_URI: return uriResult(c.st.baseUri);
+            case FN_RESOLVE_URI:
+            {
+                String rel = argStringOpt(c, a, 0, f);
+                String base = a.kids.size() > 1 ? argStringOne(c, a, 1, f) : c.st.baseUri;
+                if (rel == null) return new Seq();
+                if (!uriValid(rel)) throw raise("FORG0002", "\"" + rel + "\" is not a valid URI");
+                if (uriAbsolute(rel)) return uriResult(rel);
+                if (base == null) throw raise("FONS0005", "there is no base URI to resolve \"" + rel + "\" against");
+                if (!uriValid(base) || !uriAbsolute(base)) throw raise("FORG0002", "the base URI \"" + base + "\" is not an absolute URI");
+                if (base.indexOf('#') >= 0) throw raise("FORG0002", "the base URI \"" + base + "\" has a fragment identifier");
+                return uriResult(uriResolve(rel, base));
+            }
+            case FN_PARSE_XML:
+            case FN_PARSE_XML_FRAGMENT:
+            {
+                String text = argStringOpt(c, a, 0, f);
+                return text != null ? seq1(nodeItem(a.op == FN_PARSE_XML ? parseXml(c, text) : parseXmlFragment(c, text))) : new Seq();
+            }
+            case FN_UNPARSED_TEXT:
+            case FN_UNPARSED_TEXT_LINES:
+            case FN_UNPARSED_TEXT_AVAILABLE:
+            {
+                boolean available = a.op == FN_UNPARSED_TEXT_AVAILABLE;
+                String href = argStringOpt(c, a, 0, f);
+                String encoding = a.kids.size() > 1 ? argStringOne(c, a, 1, f) : null;
+                if (href == null) return available ? seq1(booleanItem(false)) : new Seq();
+                String text;
+                try
+                {
+                    text = unparsedText(c, href, encoding);
+                }
+                catch (XPath31Error e)
+                {
+                    if (available) return seq1(booleanItem(false));
+                    throw e;
+                }
+                if (available) return seq1(booleanItem(true));
+                if (a.op == FN_UNPARSED_TEXT) return stringResult(text);
+                // The lines end at a newline, a carriage return or both, the last may be empty.
+                Seq r = new Seq();
+                for (int s = 0; s < text.length(); )
+                {
+                    int end = span(text, s, "\r\n");
+                    r.it.add(stringItem(STRING, text.substring(s, end)));
+                    s = text.startsWith("\r\n", end) ? end + 2 : end + 1;
+                }
+                return r;
+            }
+            case FN_TRANSFORM:
+            {
+                Seq options = eval(c, a.kids.get(0), f);
+                if (options.n() != 1 || options.get(0).t != MAP) throw raise("XPTY0004", "the options of fn:transform are not a map");
+                // XSLT 3.0 is not ported.
+                throw raise("FOXT0004", "fn:transform is not available here");
+            }
+            case FN_COLLECTION:
+            case FN_URI_COLLECTION:
+            {
+                Seq r = new Seq();
+                for (Resource it : findCollection(c, a, f).items)
+                {
+                    String uri = it.uri != null ? it.uri : it.file;
+                    r.it.add(a.op == FN_URI_COLLECTION ? stringItem(ANYURI, uri) : nodeItem(loadDoc(c, uri, uri, it.file)));
+                }
+                return r;
+            }
+            case FN_ENVIRONMENT_VARIABLE:
+            {
+                String v = System.getenv(argStringOne(c, a, 0, f));
+                return v != null ? stringResult(v) : new Seq();
+            }
+            case FN_AVAILABLE_ENVIRONMENT_VARIABLES:
+            {
+                Seq r = new Seq();
+                for (String name : System.getenv().keySet()) r.it.add(stringItem(STRING, name));
+                // Sorted, the order of the environment means nothing.
+                r.it.sort((x, y) -> compareCodePoints(x.s, y.s));
+                return r;
+            }
+            case FN_DEFAULT_LANGUAGE: return seq1(stringItem(LANGUAGE, "en"));
+            default: // FN_RANDOM_NUMBER_GENERATOR
+            {
+                Item it = a.kids.isEmpty() ? null : atomicOpt(c, a.kids.get(0), f, "seed of fn:random-number-generator");
+                if (it != null) return randomGenerator(c, fnv1a(toString(it), 0xCBF29CE484222325L));
+                // Without a seed the generator is the same during an evaluation.
+                if (c.randomSeed == null) c.randomSeed = System.nanoTime() ^ System.currentTimeMillis() << 20;
+                return randomGenerator(c, c.randomSeed);
+            }
+        }
+    }
+
+    // xp3_eval_doc_function, XP3_FN_PARSE_XML
+    private static XmlNode parseXml(Ctx c, String text)
+    {
+        try
+        {
+            XmlDocument dom = parseXmlText(c, utf8(text));
+            keepParsed(c, dom);
+            return XmlDomApi.domDocument(dom);
+        }
+        catch (NotWellFormed e)
+        {
+            throw raise("FODC0006", "the text of fn:parse-xml is not well-formed: " + e.getMessage());
+        }
+    }
+
+    // xp3_eval_doc_function, XP3_FN_PARSE_XML_FRAGMENT
+    private static XmlNode parseXmlFragment(Ctx c, String text)
+    {
+        // An external parsed entity: an optional text declaration, then content. It is
+        // parsed as the content of an element, whose children move to the document.
+        if (text.startsWith("<?xml") && text.length() > 5 && isWs(text.charAt(5)))
+        {
+            int end = text.indexOf("?>");
+            if (end < 0) throw raise("FODC0006", "the text declaration of fn:parse-xml-fragment is not closed");
+            // A text declaration has an optional version and a required encoding, no standalone.
+            String decl = text.substring(0, end);
+            if (!decl.contains("encoding") || decl.contains("standalone"))
+            {
+                throw raise("FODC0006", "the text declaration of fn:parse-xml-fragment is not valid");
+            }
+            text = text.substring(end + 2);
+        }
+        XmlDocument dom;
+        try
+        {
+            dom = parseXmlText(c, utf8("<xp3-fragment>" + text + "</xp3-fragment>"));
+        }
+        catch (NotWellFormed e)
+        {
+            throw raise("FODC0006", "the text of fn:parse-xml-fragment is not well-formed: " + e.getMessage());
+        }
+        XmlNode doc = XmlDomApi.domDocument(dom);
+        XmlNode w = XmlDomApi.domRootElement(dom);
+        XmlDomApi.nodeUnlink(w);
+        for (XmlNode k; (k = XmlDomApi.nodeFirstChild(w)) != null; ) XmlDomApi.nodeAppendChild(doc, k);
+        keepParsed(c, dom);
+        return doc;
+    }
+
     // Function calls ///////////////////////////////////////////////////////////////////////
 
     /** The argument of a function that takes the context item when the argument is absent. */
@@ -7369,7 +8591,9 @@ public final class XPath31
     // xp3_eval_call
     private static Seq evalCall(Ctx c, Ast a, Focus f)
     {
-        if (a.op > FN_ANALYZE_STRING) throw notImplementedFunction(a);
+        if (a.op >= FN_DOC) return evalDocFunction(c, a, f);
+        if (a.op >= FN_PARSE_JSON) return evalJsonFunction(c, a, f);
+        if (a.op >= FN_FORMAT_INTEGER) throw notImplementedFunction(a);
         if (a.op >= FN_MATCHES) return evalRegexFunction(c, a, f);
         if (a.op >= FN_FOR_EACH) return evalHofFunction(c, a, f);
         if (a.op >= FN_DATETIME) return evalDateFunction(c, a, f);
@@ -7605,6 +8829,8 @@ public final class XPath31
         c.depth = 0;
         c.vars = new Seq[e.numSlots];
         c.closure = null;
+        XmlNode root = context != null ? root(context) : null;
+        c.contextDoc = root != null && XmlDomApi.nodeKind(root) == XmlDomApi.DOCUMENT ? root : null;
         try
         {
             return eval(c, e.ast, context != null ? new Focus(nodeItem(context), 1, 1) : new Focus(null, 0, 0));
@@ -7693,6 +8919,8 @@ public final class XPath31
         Expr e = compileWithVariables(expr, settings);
         Ctx c = new Ctx();
         initClock(c, settings);
+        c.settings = settings;
+        c.randomSeed = settings.randomSeed;
         c.externals = new Seq[settings.variables.size()];
         for (int i = 0; i < c.externals.length; i++) c.externals[i] = externalEval(c, settings.variables.get(i), settings);
         return run(c, e, context);

@@ -58,6 +58,8 @@ public final class XmlEntityExpander
     final String source_;
     final List<XmlEntityDecl> active_ = new ArrayList<>();
     long expanded_size_;
+    // Where the messages go, null for stderr.
+    java.util.function.Consumer<String> messages_;
 
     private XmlEntityExpander(XmlDocument doc, String only, long input_size, int options, String source)
     {
@@ -92,8 +94,25 @@ public final class XmlEntityExpander
      */
     public static void expand(XmlDocument doc, String only, long input_size, int options, String source) throws XmlParseException
     {
+        expand(doc, only, input_size, options, source, null);
+    }
+
+    /**
+     * Expand the entities of a document, the warnings and recoverable errors go to messages instead of stderr.
+     * @param doc The document.
+     * @param only Expand only references to this entity (and everything inside it), or null for all.
+     * @param input_size The size of the parsed source, for the amplification limit.
+     * @param options XmlParser options used when parsing the replacement text, eg NOCDATA.
+     * @param source The source name of the messages, eg the file that the document was read from.
+     * @param messages Receives the formatted messages, null for stderr.
+     * @throws XmlParseException If an entity cannot be expanded, the error field has the message.
+     */
+    public static void expand(XmlDocument doc, String only, long input_size, int options, String source,
+                              java.util.function.Consumer<String> messages) throws XmlParseException
+    {
         if (doc.intSubset() == null) return; // No declared entities.
         XmlEntityExpander x = new XmlEntityExpander(doc, only, input_size, options, source);
+        x.messages_ = messages;
         x.collectAttrTypes();
         x.expandChildren(doc);
         mergeText(doc);
@@ -182,6 +201,7 @@ public final class XmlEntityExpander
         try
         {
             XmlParser p = new XmlParser(v, source_, options_);
+            p.messages_ = messages_;
             // The attributes of the replacement text are normalized by their declared types too.
             p.attr_cdata_.putAll(attr_cdata_);
             buf_ = v;
@@ -313,6 +333,7 @@ public final class XmlEntityExpander
         enter(decl, utf8_length(v));
         // Not an input of its own, the end of lines are not normalized (each becomes a space).
         XmlParser p = XmlParser.prepared(v, source_, options_);
+        p.messages_ = messages_;
         p.doc_ = doc_;
         buf_ = v;
         {

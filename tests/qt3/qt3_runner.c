@@ -1213,6 +1213,9 @@ static void run_case(const char *set, XMQNode *tc, Envs *set_envs, Envs *cat_env
         Xp3Resource resources[MAX_RESOURCES];
         Xp3Settings settings;
         memset(&settings, 0, sizeof(settings));
+        // With a fixed time the random numbers are the same as those of Qt3Runner.java.
+        uint64_t seed = (uint64_t)time(NULL);
+        if (getenv("QT3_NOW")) settings.random_seed = &seed;
         settings.namespaces = nss;
         settings.num_namespaces = 0;
         // Without a static-base-uri in the environment the static base URI is the

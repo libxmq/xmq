@@ -194,19 +194,7 @@ final class XPath31Regex
     private RegexError fail(int status, String message)
     {
         // C counts the offset in bytes of UTF-8 and has a buffer of 200 bytes for the message.
-        return new RegexError(status, XPath31.cutBytes(message, 199) + " at offset " + utf8Length(p, pos));
-    }
-
-    private static int utf8Length(String s, int end)
-    {
-        int n = 0;
-        for (int i = 0; i < end; i++)
-        {
-            char c = s.charAt(i);
-            // A surrogate pair is 4 bytes.
-            n += c < 0x80 ? 1 : (c < 0x800 || Character.isSurrogate(c) ? 2 : 3);
-        }
-        return n;
+        return new RegexError(status, XPath31.cutBytes(message, 199) + " at offset " + XPath31.utf8Length(p, pos));
     }
 
     // Matching a character /////////////////////////////////////////////////////////////////
@@ -344,7 +332,7 @@ final class XPath31Regex
         if (pos >= p.length()) throw fail(SYNTAX, "missing } after \\p{");
         String name = p.substring(start, pos);
         pos++;
-        if (name.isEmpty() || utf8Length(name, name.length()) >= 128) throw fail(SYNTAX, "invalid character property");
+        if (name.isEmpty() || XPath31.utf8Length(name, name.length()) >= 128) throw fail(SYNTAX, "invalid character property");
         if (name.length() > 2 && name.startsWith("Is"))
         {
             for (int i = 2; i < name.length(); i++)

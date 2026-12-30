@@ -890,6 +890,7 @@ public final class Qt3Runner
     {
         Settings settings = new Settings();
         settings.now = NOW;
+        settings.randomSeed = System.getenv("QT3_NOW") != null ? Long.valueOf(System.getenv("QT3_NOW")) : null;
         // Without a static-base-uri in the environment the static base URI is the directory
         // of the test set.
         settings.baseUri = fileUri(setDir) + "/";
