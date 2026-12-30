@@ -96507,13 +96507,37 @@ static void xp3_raise(Xp3Ctx *c, const char *code, const char *fmt, ...)
 #endif
     ;
 
+/** Copy a message into a buffer of size bytes. The formats cut names and values at a byte (%.60s), so
+    a character that is not complete is dropped, and the message is cut before a character. */
+static void xp3_copy_message(char *to, size_t size, const char *from)
+{
+    size_t n = 0;
+    while (*from)
+    {
+        unsigned char ch = (unsigned char)*from;
+        size_t len = ch < 0xc0 ? 1 : (ch < 0xe0 ? 2 : (ch < 0xf0 ? 3 : 4));
+        size_t have = 1;
+        while (have < len && ((unsigned char)from[have] & 0xc0) == 0x80) have++;
+        if (have == len)
+        {
+            if (n + len >= size) break;
+            memcpy(to + n, from, len);
+            n += len;
+        }
+        from += have;
+    }
+    to[n] = 0;
+}
+
 static void xp3_raise(Xp3Ctx *c, const char *code, const char *fmt, ...)
 {
     snprintf(c->error->code, sizeof(c->error->code), "%s", code);
+    char message[2 * sizeof(c->error->message)];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(c->error->message, sizeof(c->error->message), fmt, ap);
+    vsnprintf(message, sizeof(message), fmt, ap);
     va_end(ap);
+    xp3_copy_message(c->error->message, sizeof(c->error->message), message);
     c->error->info = NULL;
     longjmp(*c->on_error, 1);
 }
@@ -100345,7 +100369,7 @@ static void xp3_eval_error(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     Xp3Error e;
     memset(&e, 0, sizeof(e));
     snprintf(e.code, sizeof(e.code), "%s", code);
-    snprintf(e.message, sizeof(e.message), "%s", message);
+    xp3_copy_message(e.message, sizeof(e.message), message);
     e.info = info;
     xp3_raise_again(c, &e);
 }
@@ -106482,7 +106506,7 @@ static void xp3_set_static(Xp3Static *st, const Xp3Settings *settings)
 static void xp3_syntax_error(Xp3Error *error, const Xp3SyntaxError *se)
 {
     snprintf(error->code, sizeof(error->code), "XPST0003");
-    snprintf(error->message, sizeof(error->message), "%s", se->message);
+    xp3_copy_message(error->message, sizeof(error->message), se->message);
     error->has_position = true;
     error->line = se->line;
     error->col = se->col;
