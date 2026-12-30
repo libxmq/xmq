@@ -1,0 +1,34 @@
+START
+s =< 'c' | p. p =<<  | q | q, p. q =  | s, q.
+INPUT
+cccccc
+OUTPUT
+s(ixml:state = ambiguous
+  xmlns:ixml = http://invisiblexml.org/NS)
+{
+    p {
+        q {
+            s = c
+            q {
+                s = c
+                q {
+                    s = c
+                    q {
+                        s = c
+                        q {
+                            s = c
+                            q {
+                                s = c
+                                q
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+END
+ARGS=
+CMDS=
+ONLY_INTERNAL_ENGINE=true

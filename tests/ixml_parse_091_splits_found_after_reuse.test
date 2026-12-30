@@ -1,0 +1,99 @@
+START
+s = 'c', s, s | .
+INPUT
+ccc
+OUTPUT
+s(xmq:ambiguous
+  ixml:state    = ambiguous
+  xmlns:xmq     = https://libxmq.org/ns
+  xmlns:ixml    = http://invisiblexml.org/NS)
+{
+    xmq:_(xmq:alternative
+          xmq:hidden
+          xmq:position    = 1)
+    {
+        'c'
+        s
+        s(xmq:ambiguous)
+        {
+            xmq:_(xmq:alternative
+                  xmq:hidden
+                  xmq:position    = 1)
+            {
+                'c'
+                s
+                s {
+                    'c'
+                    s
+                    s
+                }
+            }
+            xmq:_(xmq:alternative
+                  xmq:hidden
+                  xmq:position    = 1)
+            {
+                'c'
+                s {
+                    'c'
+                    s
+                    s
+                }
+                s
+            }
+        }
+    }
+    xmq:_(xmq:alternative
+          xmq:hidden
+          xmq:position    = 1)
+    {
+        'c'
+        s {
+            'c'
+            s
+            s
+        }
+        s {
+            'c'
+            s
+            s
+        }
+    }
+    xmq:_(xmq:alternative
+          xmq:hidden
+          xmq:position    = 1)
+    {
+        'c'
+        s(xmq:ambiguous)
+        {
+            xmq:_(xmq:alternative
+                  xmq:hidden
+                  xmq:position    = 1)
+            {
+                'c'
+                s {
+                    'c'
+                    s
+                    s
+                }
+                s
+            }
+            xmq:_(xmq:alternative
+                  xmq:hidden
+                  xmq:position    = 1)
+            {
+                'c'
+                s
+                s {
+                    'c'
+                    s
+                    s
+                }
+            }
+        }
+        s
+    }
+}
+END
+ARGS=--ixml-all-parses
+CMDS=
+ONLY_INTERNAL_ENGINE=true

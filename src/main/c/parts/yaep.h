@@ -184,6 +184,8 @@ struct YaepTerminalNode
     char mark;
 };
 
+struct YaepSplits;
+
 /* The following structure describes abstract node. */
 struct YaepAbstractNode
 {
@@ -204,9 +206,15 @@ struct YaepAbstractNode
     int position;
     /* The build step that added the node (YAEP_TRACE_TREE). */
     int trace_step;
+    /* Internal: the last list of alternatives it was seen in, see add_late_splits. */
+    int stamp;
     /* The copies of the node, one for each other split of its input among the
        symbols of its rule (copy_anode), the original is the head of the list. */
     YaepTreeNode *next_copy;
+    /* Internal: the copies of the node with another mark or name (variant_for_mark). */
+    YaepTreeNode *next_variant;
+    /* Internal: what the original and its copies share, only valid while the tree is built. */
+    struct YaepSplits *splits;
 };
 
 /* The following structure is not part of the interface and for internal use only */

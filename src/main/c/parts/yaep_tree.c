@@ -61,6 +61,21 @@ static bool parse_state_eq(hash_table_entry_t s1, hash_table_entry_t s2)
             && state1->loop_context == state2->loop_context);
 }
 
+/* A rule translated over a span of the input: the original node and its copies, one for each split
+   of the input among the symbols of the rule. Only used when all parses are built. */
+typedef struct YaepSplits
+{
+    YaepRule *rule;
+    // The original node, the head of the next_copy list.
+    YaepTreeNode *first;
+    // Another parent has reused the translation, it got the splits that were known then.
+    bool reused;
+    // A split was found after that, so there are parents that lack it.
+    bool late;
+    // The last list of alternatives the splits were completed in, see add_late_splits.
+    int stamp;
+} YaepSplits;
+
 /* Zeroed memory for a node or a node name of the parse tree, yaepFreeTree frees it. */
 static void *tree_alloc(size_t size)
 {
@@ -198,11 +213,14 @@ static void place_translation(YaepParseState *ps, YaepTreeNode **place, YaepTree
    *place = alt;
 }
 
+/* A copy of the node of a rule, for another split of the input. Sets *late if the translation has
+   already been reused by a parent, which then lacks this split. */
 static YaepTreeNode *copy_anode(YaepParseState *ps,
                                 YaepTreeNode **place,
                                 YaepTreeNode *anode,
                                 YaepRule *rule,
-                                int rhs_offset)
+                                int rhs_offset,
+                                bool *late)
 {
     YaepTreeNode*node;
     int i;
@@ -219,6 +237,9 @@ static YaepTreeNode *copy_anode(YaepParseState *ps,
     // of the original (parse_state_insert) also gets this alternative.
     node->val.anode.next_copy = anode->val.anode.next_copy;
     anode->val.anode.next_copy = node;
+    node->val.anode.next_variant = NULL;
+    YaepSplits *splits = node->val.anode.splits;
+    if (splits != NULL && splits->reused) splits->late = *late = true;
     place_translation(ps, place, node);
 
     return node;
@@ -347,6 +368,8 @@ typedef struct
     bool *ambiguous_p;
     // A rule could only be built by going round a loop, the result has dead nodes.
     bool dead_end;
+    // Some splits were found after their translation had been reused, see add_late_splits.
+    bool late_splits;
     // The root state and node, the result tree is the only child of the root node.
     YaepParseTreeBuildState root_state;
     YaepTreeNode root_anode;
@@ -446,6 +469,7 @@ static void builder_init(YaepTreeBuilder *tb, YaepParseState *ps, YaepTreeNode *
     tb->empty_node = empty_node;
     tb->ambiguous_p = ambiguous_p;
     tb->dead_end = false;
+    tb->late_splits = false;
     tb->term_nodes = NULL;
     VLO_CREATE(tb->stack, ps->run.grammar->alloc, 10000);
     if (!ps->run.one_parse_p)
@@ -675,7 +699,7 @@ static YaepParseTreeBuildState *state_for_origin(YaepTreeBuilder *tb, YaepParseT
     {
         YaepTreeNode *parent_anode = orig_state->parent_anode_state->anode;
         state->anode = copy_anode(tb->ps, parent_anode->val.anode.children + orig_state->parent_rhs_offset,
-                                  orig_state->anode, orig_state->rule, rhs_offset);
+                                  orig_state->anode, orig_state->rule, rhs_offset, &tb->late_splits);
     }
     VLO_EXPAND(tb->orig_states, sizeof(YaepParseTreeBuildState*));
     ((YaepParseTreeBuildState**)VLO_BOUND(tb->orig_states))[-1] = state;
@@ -703,6 +727,13 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
     if (table_state != NULL)
     {
         table_state->anode = node;
+        OS_TOP_EXPAND(ps->parse_state_os, sizeof(YaepSplits));
+        YaepSplits *splits = (YaepSplits*)OS_TOP_BEGIN(ps->parse_state_os);
+        OS_TOP_FINISH(ps->parse_state_os);
+        memset(splits, 0, sizeof(*splits));
+        splits->rule = child_rule;
+        splits->first = node;
+        node->val.anode.splits = splits;
     }
     if (rule->aliases && rule->aliases[pos_j])
     {
@@ -753,15 +784,26 @@ static YaepTreeNode *new_anode(YaepTreeBuilder *tb, YaepParseTreeBuildState *chi
     return node;
 }
 
-/* A copy of node with another mark (and name), sharing its children. */
-static YaepTreeNode *copy_for_mark(YaepTreeBuilder *tb, YaepTreeNode *node, YaepRule *child_rule, char mark, const char *name)
+static bool has_mark_and_name(YaepTreeNode *node, char mark, const char *name)
 {
-    YaepParseState *ps = tb->ps;
+    return node->val.anode.mark == mark &&
+        (!name || !node->val.anode.name || !strcmp(node->val.anode.name, name));
+}
+
+/* The node with this mark and name: the node itself, or a copy sharing its children. There is only
+   one copy for each mark and name, so place_translation sees when it is placed again. */
+static YaepTreeNode *variant_for_mark(YaepParseState *ps, YaepTreeNode *node, YaepRule *child_rule, char mark, const char *name)
+{
+    for (YaepTreeNode *v = node; v != NULL; v = v->val.anode.next_variant)
+    {
+        if (has_mark_and_name(v, mark, name)) return v;
+    }
     ps->n_parse_abstract_nodes++;
     // Room for the children, they are copied when the tree is built.
     YaepTreeNode *copy = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode) + sizeof(YaepTreeNode*) * (child_rule->trans_len + 1));
     *copy = *node; // Until then the children array is shared, it is filled in place.
     copy->val.anode.next_copy = NULL;
+    node->val.anode.next_variant = copy; // The copy got the rest of the list from the node.
     if (ps->anode_copies_n == ps->anode_copies_cap)
     {
         ps->anode_copies_cap = ps->anode_copies_cap ? 2*ps->anode_copies_cap : 64;
@@ -797,14 +839,12 @@ static YaepTreeNode *reuse_translation(YaepTreeBuilder *tb, YaepParseTreeBuildSt
     // of the input among the symbols of the rule, eg x* over 1;1; is both
     // x(1;1;) and x(1;) x(1;). They are all alternatives here too, otherwise
     // this parent only gets the first split, even if another one costs less.
+    // The translation can still wait on the stack to be built, then add_late_splits
+    // adds the splits that are found later.
+    table_state->anode->val.anode.splits->reused = true;
     for (YaepTreeNode *v = table_state->anode; v != NULL; v = v->val.anode.next_copy)
     {
-        node = v;
-        if (node->val.anode.mark != want_mark ||
-            (want_name && node->val.anode.name && strcmp(node->val.anode.name, want_name)))
-        {
-            node = copy_for_mark(tb, node, child_rule, want_mark, want_name);
-        }
+        node = variant_for_mark(tb->ps, v, child_rule, want_mark, want_name);
         // The last one is placed by the caller, like a new translation.
         if (v->val.anode.next_copy != NULL) place_translation(tb->ps, place, node);
     }
@@ -1017,6 +1057,120 @@ static void run_builder(YaepTreeBuilder *tb, YaepTreeNode **result, YaepDottedRu
     }
 }
 
+/* The hash of the memory reference. */
+static unsigned reserv_mem_hash(hash_table_entry_t m)
+{
+    return (size_t)m;
+}
+
+/* The equity of the memory reference. */
+static bool reserv_mem_eq(hash_table_entry_t m1, hash_table_entry_t m2)
+{
+    return m1 == m2;
+}
+
+/* A growing array of nodes or frames, the translation can be as deep as the input is long. */
+static void *prune_grow(void *array, size_t *cap, size_t size)
+{
+    *cap = *cap ? *cap * 2 : 256;
+    void *more = realloc(array, *cap * size);
+    if (more == NULL) exit(1);
+    return more;
+}
+
+/* Add the splits that are missing in the list of alternatives (or the single node) at place, and
+   that were found after the translation was reused there. They are added last in the list, not
+   first as place_translation does: the copies of a parent share the list, by its first element. */
+static void complete_alternatives(YaepParseState *ps, YaepTreeNode **place, int stamp)
+{
+    YaepTreeNode *last = NULL;
+    for (YaepTreeNode *a = *place; a != NULL; a = a->type == YAEP_ALT ? a->val.alt.next : NULL)
+    {
+        YaepTreeNode *n = a->type == YAEP_ALT ? a->val.alt.node : a;
+        if (n->type == YAEP_ANODE) n->val.anode.stamp = stamp;
+        last = a;
+    }
+    // The loop also goes through the added alternatives, but their splits are complete then.
+    for (YaepTreeNode *a = *place; a != NULL; a = a->type == YAEP_ALT ? a->val.alt.next : NULL)
+    {
+        YaepTreeNode *n = a->type == YAEP_ALT ? a->val.alt.node : a;
+        if (n->type != YAEP_ANODE) continue;
+        YaepSplits *splits = n->val.anode.splits;
+        if (splits == NULL || !splits->late || splits->stamp == stamp) continue;
+        splits->stamp = stamp;
+        bool packed = splits->rule->lhs->u.nonterminal.packed_p;
+        for (YaepTreeNode *v = splits->first; v != NULL; v = v->val.anode.next_copy)
+        {
+            YaepTreeNode *node = variant_for_mark(ps, v, splits->rule, n->val.anode.mark, n->val.anode.name);
+            if (node->val.anode.stamp == stamp) continue;
+            node->val.anode.stamp = stamp;
+            if (last->type != YAEP_ALT)
+            {
+                // The first alternative needs an alternative node too.
+                YaepTreeNode *first = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
+                first->type = YAEP_ALT;
+                first->val.alt.node = last;
+                first->val.alt.packed = packed;
+                ps->n_parse_alt_nodes++;
+                *place = a = last = first;
+            }
+            YaepTreeNode *alt = (YaepTreeNode*)tree_alloc(sizeof(YaepTreeNode));
+            alt->type = YAEP_ALT;
+            alt->val.alt.node = node;
+            alt->val.alt.packed = last->val.alt.packed;
+            ps->n_parse_alt_nodes++;
+            last->val.alt.next = alt;
+            last = alt;
+        }
+    }
+}
+
+/* A translation can be reused by a parent before all its splits are known: it is in the table from
+   when its state is pushed, but the states above it on the stack are built first. The parent got the
+   splits known then, and its copies got the same. Go through the whole translation and add the rest. */
+static void add_late_splits(YaepParseState *ps, YaepTreeNode **result)
+{
+    hash_table_t visited = create_hash_table(ps->run.grammar->alloc, ps->input_len* 4 + 16,
+                                             (hash_table_hash_function)reserv_mem_hash,
+                                             (hash_table_eq_function)reserv_mem_eq);
+    int stamp = 0;
+    // The arrays of children to go through, the translation is as deep as the input is long.
+    YaepTreeNode ***stack = NULL;
+    size_t n = 0, cap = 0;
+    YaepTreeNode *root[2] = { *result, NULL };
+    stack = (YaepTreeNode***)prune_grow(stack, &cap, sizeof(*stack));
+    stack[n++] = root;
+    while (n > 0)
+    {
+        for (YaepTreeNode **place = stack[--n]; *place != NULL; place++)
+        {
+            if ((*place)->type == YAEP_ALT)
+            {
+                // Several copies of a node can have the same list.
+                hash_table_entry_t *entry = find_hash_table_entry(visited, *place, true);
+                if (*entry != NULL) continue;
+                *entry = (hash_table_entry_t)*place;
+            }
+            complete_alternatives(ps, place, ++stamp);
+            for (YaepTreeNode *a = *place; a != NULL; a = a->type == YAEP_ALT ? a->val.alt.next : NULL)
+            {
+                YaepTreeNode *node = a->type == YAEP_ALT ? a->val.alt.node : a;
+                if (node->type != YAEP_ANODE) continue;
+                // A variant shares the children of its node.
+                YaepTreeNode **children = node->val.anode.children;
+                hash_table_entry_t *entry = find_hash_table_entry(visited, children, true);
+                if (*entry != NULL) continue;
+                *entry = (hash_table_entry_t)children;
+                if (n == cap) stack = (YaepTreeNode***)prune_grow(stack, &cap, sizeof(*stack));
+                stack[n++] = children;
+            }
+        }
+    }
+    *result = root[0];
+    free(stack);
+    delete_hash_table(visited);
+}
+
 /* The children of the originals are complete now, give each copy its own children. */
 static void give_copies_own_children(YaepParseState *ps)
 {
@@ -1032,18 +1186,6 @@ static void give_copies_own_children(YaepParseState *ps)
     free(ps->anode_copies);
     ps->anode_copies = NULL;
     ps->anode_copies_n = ps->anode_copies_cap = 0;
-}
-
-/* The hash of the memory reference. */
-static unsigned reserv_mem_hash(hash_table_entry_t m)
-{
-    return (size_t)m;
-}
-
-/* The equity of the memory reference. */
-static bool reserv_mem_eq(hash_table_entry_t m1, hash_table_entry_t m2)
-{
-    return m1 == m2;
 }
 
 static YaepTreeNode *prune_to_minimal(YaepParseState *ps, YaepTreeNode *node, int *cost);
@@ -1125,15 +1267,6 @@ typedef struct YaepPruneFrame
     YaepTreeNode *alt;
     int i;
 } YaepPruneFrame;
-
-/* A growing array of nodes or frames, the translation can be as deep as the input is long. */
-static void *prune_grow(void *array, size_t *cap, size_t size)
-{
-    *cap = *cap ? *cap * 2 : 256;
-    void *more = realloc(array, *cap * size);
-    if (more == NULL) exit(1);
-    return more;
-}
 
 /* The following function sets up minimal cost for each abstract node.
    The function returns minimal translation corresponding to NODE.
@@ -1393,6 +1526,7 @@ static YaepTreeNode *build_tree(YaepParseState *ps, YaepDottedRule *dotted_rule,
     builder_init(&tb, ps, empty_node, ambiguous_p);
     run_builder(&tb, &result, dotted_rule);
     *dead_end = tb.dead_end;
+    if (tb.late_splits) add_late_splits(ps, &result);
     builder_free(&tb);
 
     give_copies_own_children(ps);

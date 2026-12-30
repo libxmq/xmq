@@ -812,3 +812,8 @@ highest priority, before the costs. For other ixml processors they are comments.
 
 No library grammar used it, it was slow, and the new ixml engine of xmqj will not have it (D163). Now a grammar is given to
 yaep once and parsed once. `:parse --on-error=keep` and the failure document are as before.
+
+## 2026-12-30 xmq finds all parses of an ambiguous ixml input
+
+A rule reused while it still waited to be built only got the splits found so far, so `--ixml-all-parses` lacked parses and a
+cost could choose a dearer tree. The late splits are now added when the tree is built (`add_late_splits`).
