@@ -184527,6 +184527,36 @@ static bool parse_state_eq(hash_table_entry_t s1, hash_table_entry_t s2)
             && state1->loop_context == state2->loop_context);
 }
 
+/* About splits.
+
+   A split is one way to divide the same text between the symbols of one alternative. With
+
+       s = 'c', s, s | .
+
+   and the input ccc, the first alternative reads a c, then the two s share the remaining cc:
+   nothing and cc, c and c, or cc and nothing. These are three splits of the same alternative, only
+   the border between the two s moves. An s over cc has two splits of its own, so ccc has 2+1+2 = 5
+   parses. The other kind of ambiguity is when different alternatives match the same text.
+
+   A priority can not choose between splits, since they are the same alternative. A cost can, it is
+   the sum of everything inside. A controlled ambiguity (=*) keeps the cheapest split of each
+   alternative. When nothing decides the splits are tied, and the parse is ambiguous.
+
+   The grammar above is a bad one, s = 'c'*. matches the same with a single parse. Here nothing in the
+   text shows where the first s ends, and there are 14 parses of cccc and 42 of ccccc. It is only
+   the smallest grammar that has the problem. The same mistake in real grammars:
+
+       a = ws, 'x', ws. s = a, a.      The spaces between two a. Have ws only at the end of each token.
+       s = word+. word = [L]+.         Is abc one word, two or three? Use word = [L]+, ![L].
+       e = e, '+', e | [Nd].           1+2+3 is (1+2)+3 or 1+(2+3). Use e = e, '+', t | t. t = [Nd].
+
+   So a tied split is usually a sign that the grammar should be fixed, and ixml:state="ambiguous"
+   tells so. The exception is a text that really is ambiguous, where all the readings are wanted, or
+   where a cost chooses between them.
+
+   All splits must be found here anyway: any grammar is allowed, --ixml-all-parses promises all the
+   parses, and with a split missing a cost could choose the wrong tree without any warning. */
+
 /* A rule translated over a span of the input: the original node and its copies, one for each split
    of the input among the symbols of the rule. Only used when all parses are built. */
 typedef struct YaepSplits
