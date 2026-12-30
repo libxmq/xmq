@@ -1445,7 +1445,12 @@ final class Cli
         }
         catch (ParseException e)
         {
-            System.err.print(XMQ.printException(e));
+            String text = XMQ.printException(e);
+            String type = Main.detect_content_type(content);
+            // The parsers of xml and html print their errors, the error of the others is that of
+            // the document in the C version, where it ends with one newline.
+            if ("xml".equals(type) || "html".equals(type)) System.err.print(text);
+            else error[0] = text.endsWith("\n\n") ? text.substring(0, text.length() - 1) : text;
             return null;
         }
     }

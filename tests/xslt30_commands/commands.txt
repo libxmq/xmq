@@ -38,6 +38,7 @@ in.xml :transform rd.xsl h='x?y' :to-xml
 in.xml :transform rd.xsl h= :to-xml
 in.xml :transform broken.xsl :to-xml
 in.xml :transform simple.xsl :to-xml
+in.xml :transform syntax.xslq :to-xml
 in.xml :transform inc.xsl :to-xml
 in.xml :transform nope.xsl :to-xml
 in.xml :transform base.xsl :validate nope.xsd
