@@ -75,9 +75,12 @@ public final class Grammar
         public final List<Symbol> symbols;
         /** The production number in the grammar, used to print and order productions. */
         public final int number;
+        /** The priority, {[xmq prefer]} is 1. The alternative with the highest one is chosen. */
+        public final int priority;
 
-        Production(Rule rule, List<Symbol> symbols, int number)
+        Production(Rule rule, List<Symbol> symbols, int number, int priority)
         {
+            this.priority = priority;
             this.rule = rule;
             this.symbols = Collections.unmodifiableList(symbols);
             this.number = number;
@@ -192,7 +195,8 @@ public final class Grammar
             {
                 List<Symbol> symbols = new ArrayList<>();
                 for (IXMLGrammar.Term t : alternative) symbols.add(symbolOf(t));
-                Production p = new Production(rule, symbols, productions.size());
+                Production p = new Production(rule, symbols, productions.size(),
+                                              r.priorities == null ? 0 : r.priorities[rule.productions.size()]);
                 rule.productions.add(p);
                 productions.add(p);
             }

@@ -36,6 +36,8 @@ final class Forest
     private int size, num_children;
     /** The node of the start rule. */
     int root = -1;
+    /** Some node has several alternatives. */
+    boolean has_alternatives;
 
     /** Add a node with one alternative. Its children are added after it with addChild.
      * @param p the production
@@ -87,6 +89,7 @@ final class Forest
         int last = size - 1;
         next[last] = next[node];
         next[node] = last;
+        has_alternatives = true;
     }
 
     /** Remove the last added node. */

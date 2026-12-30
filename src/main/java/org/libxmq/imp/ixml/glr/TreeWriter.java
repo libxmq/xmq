@@ -4,9 +4,11 @@ package org.libxmq.imp.ixml.glr;
 import java.util.Arrays;
 import java.util.List;
 
+import org.libxmq.imp.ixml.IXMLGrammar;
 import org.libxmq.imp.ixml.glr.Grammar.Call;
 import org.libxmq.imp.ixml.glr.Grammar.Chars;
 import org.libxmq.imp.ixml.glr.Grammar.Insertion;
+import org.libxmq.imp.ixml.glr.Grammar.Production;
 import org.libxmq.imp.ixml.glr.Grammar.Symbol;
 import org.libxmq.imp.xml.XmlAttr;
 import org.libxmq.imp.xml.XmlDocument;
@@ -47,8 +49,9 @@ final class TreeWriter
     /** Like the other parsers, more nested elements than this is an error, as in C. */
     private static final int MAX_NESTING_DEPTH = 10000;
 
-    /** What to do when a node is done. */
-    private static final byte NOTHING = 0, END_ELEMENT = 1, END_ATTRIBUTE = 2;
+    /** What to do when a node is done. ALTERNATIVES is a node whose alternatives are written one after
+     * the other, node_stack has the next one. */
+    private static final byte NOTHING = 0, END_ELEMENT = 1, END_ATTRIBUTE = 2, ALTERNATIVES = 3;
 
     private final Grammar grammar;
     private final Forest forest;
@@ -56,13 +59,14 @@ final class TreeWriter
     private final byte[] buf;
     private final int stop;
     private int at;
-    /** The tree has a node with several alternatives, the first one is written. */
     private boolean ambiguous;
-    private boolean has_choices;
+    /** What to write for a node with several alternatives, null for the first one. */
+    private final Chooser chooser;
 
     private final XmlDocument doc = new XmlDocument();
     /** The element being written, null outside the root element. */
     private XmlElement element;
+    private XmlNs xmq_ns;
     private int depth;
     /** The value of the attribute being written, null outside attributes. */
     private StringBuilder attribute;
@@ -79,8 +83,9 @@ final class TreeWriter
     /** The call that gives the attribute being written. */
     private Call attribute_call;
 
-    private TreeWriter(Grammar grammar, Forest forest, byte[] buf, int start, int stop)
+    private TreeWriter(Grammar grammar, Forest forest, Chooser chooser, byte[] buf, int start, int stop)
     {
+        this.chooser = chooser;
         this.grammar = grammar;
         this.forest = forest;
         this.buf = buf;
@@ -91,18 +96,18 @@ final class TreeWriter
     /** Write the tree.
      * @param grammar the grammar
      * @param forest the result of the parse
+     * @param chooser what to write for an ambiguity, null for the first alternative of each node
      * @param buf the input as UTF-8
      * @param start the first byte of the input
      * @param stop the end of the input, exclusive
      * @param version_mismatch add version-mismatch to ixml:state on the root element
-     * @param has_choices the grammar has costs or =*
      * @return the document
      * @throws DynamicError if the tree can not be written as xml */
-    static XmlDocument write(Grammar grammar, Forest forest, byte[] buf, int start, int stop, boolean version_mismatch, boolean has_choices)
+    static XmlDocument write(Grammar grammar, Forest forest, Chooser chooser, byte[] buf, int start, int stop, boolean version_mismatch)
         throws DynamicError
     {
-        TreeWriter w = new TreeWriter(grammar, forest, buf, start, stop);
-        w.has_choices = has_choices;
+        TreeWriter w = new TreeWriter(grammar, forest, chooser, buf, start, stop);
+        w.ambiguous = chooser != null && chooser.hasLoop();
         w.walk();
         XmlElement root = w.doc.rootElement();
         if (root == null) throw new DynamicError(" D06: the output has no root element");
@@ -123,6 +128,20 @@ final class TreeWriter
         enter(new Call(grammar.start, (char)0, null), forest.root);
         while (top >= 0)
         {
+            if (end_stack[top] == ALTERNATIVES)
+            {
+                int a = node_stack[top];
+                if (a < 0)
+                {
+                    top--;
+                    endElement();
+                    continue;
+                }
+                node_stack[top] = chooser.next(a);
+                at = forest.from(a);
+                enterAlternative(a);
+                continue;
+            }
             List<Symbol> symbols = grammar.productions.get(forest.production(node_stack[top])).symbols;
             int i = symbol_stack[top];
             if (i == symbols.size())
@@ -164,13 +183,28 @@ final class TreeWriter
     /** Start with the node of a call. */
     private void enter(Call call, int node) throws DynamicError
     {
-        if (forest.nextAlternative(node) >= 0)
+        char mark = attribute != null ? '-' : call.effectiveMark();
+        if (chooser == null)
         {
-            ambiguous = true;
-            if (has_choices) throw new UnsupportedOperationException("choosing with costs and =* is not implemented yet");
+            ambiguous |= forest.nextAlternative(node) >= 0;
+        }
+        else
+        {
+            ambiguous |= chooser.isAmbiguous(node);
+            int a = chooser.first(node);
+            if (chooser.next(a) >= 0)
+            {
+                if (attribute == null && mark != '@')
+                {
+                    enterAlternatives(call, node, false);
+                    return;
+                }
+                // The text of an attribute has no room for the others.
+                if (call.rule().packed) throw new DynamicError(": a rule with =* is ambiguous inside an attribute");
+            }
+            node = a;
         }
         byte end = NOTHING;
-        char mark = attribute != null ? '-' : call.effectiveMark();
         if (mark == '@')
         {
             attribute = new StringBuilder();
@@ -179,27 +213,14 @@ final class TreeWriter
         }
         else if (mark != '-')
         {
-            String name = call.effectiveName();
-            checkName(name);
-            if (depth >= MAX_NESTING_DEPTH)
-            {
-                throw new DynamicError(": nesting is too deep, the output has more than 10000 nested elements");
-            }
-            XmlElement e = new XmlElement(name);
-            flushText();
-            if (element == null)
-            {
-                if (doc.rootElement() != null) throw new DynamicError(" D06: the output has more than one root element");
-                doc.appendRaw(e);
-            }
-            else
-            {
-                element.appendRaw(e);
-            }
-            element = e;
-            depth++;
+            startElement(call.effectiveName());
             end = END_ELEMENT;
         }
+        push(node, end);
+    }
+
+    private void push(int node, byte end)
+    {
         if (++top == node_stack.length)
         {
             node_stack = Arrays.copyOf(node_stack, top * 2);
@@ -213,14 +234,119 @@ final class TreeWriter
         end_stack[top] = end;
     }
 
+    /** Start with a node that has several alternatives to write: the element of the rule marked with
+     * xmq:ambiguous, with a child marked with xmq:alternative for each. The same as
+     * ixml_generate_ambiguous in C.
+     * @param alternative the node is itself an alternative */
+    private void enterAlternatives(Call call, int node, boolean alternative) throws DynamicError
+    {
+        startAmbiguityElement(call, true, alternative);
+        push(chooser.first(node), ALTERNATIVES);
+    }
+
+    /** An alternative that is a single named rule is the element of that rule, other alternatives
+     * are an xmq:_ with the position of the alternative in its rule. */
+    private void enterAlternative(int a) throws DynamicError
+    {
+        Production p = grammar.productions.get(forest.production(a));
+        Call call = singleNamedCall(p);
+        if (call != null)
+        {
+            int child = forest.child(a, 0);
+            ambiguous |= chooser.isAmbiguous(child);
+            a = chooser.first(child);
+            if (chooser.next(a) >= 0)
+            {
+                enterAlternatives(call, child, true);
+                return;
+            }
+        }
+        startAmbiguityElement(call, false, true);
+        if (call == null) setXmqAttribute("position", Integer.toString(p.rule.productions.indexOf(p) + 1));
+        push(a, END_ELEMENT);
+    }
+
+    /** The only symbol of the production if it calls a rule with a name that gives an element, or
+     * would if it was not hidden. Otherwise null. A not gives nothing, so it does not count. */
+    private static Call singleNamedCall(Production p)
+    {
+        Symbol single = null;
+        for (Symbol s : p.symbols)
+        {
+            if (s instanceof Grammar.Not) continue;
+            if (single != null) return null;
+            single = s;
+        }
+        return single instanceof Call call && !isGenerated(call) && call.effectiveMark() != '@' ? call : null;
+    }
+
+    private static boolean isGenerated(Call call)
+    {
+        return IXMLGrammar.isGenerated(call.effectiveName());
+    }
+
+    /** Start the element of an ambiguity or of an alternative: the rule of the call, or xmq:_ when the
+     * call is null or of a generated rule. A rule that the grammar hides is marked with xmq:hidden,
+     * its children take its place when an alternative has been chosen. */
+    private void startAmbiguityElement(Call call, boolean is_ambiguous, boolean alternative) throws DynamicError
+    {
+        boolean named = call != null && !isGenerated(call);
+        startElement(named ? call.effectiveName() : "_");
+        if (!named) element.setNs(xmqNs());
+        if (is_ambiguous) setXmqAttribute("ambiguous", "");
+        if (alternative) setXmqAttribute("alternative", "");
+        if (!named || call.effectiveMark() == '-') setXmqAttribute("hidden", "");
+    }
+
+    private void setXmqAttribute(String name, String value)
+    {
+        XmlNs ns = xmqNs();
+        element.addAttribute(new XmlAttr(name, value)).setNs(ns);
+    }
+
+    /** The xmq namespace, declared on the root element when it is needed. */
+    private XmlNs xmqNs()
+    {
+        if (xmq_ns == null) xmq_ns = doc.rootElement().declareNs("xmq", IXMLGrammar.XMQ_NS);
+        return xmq_ns;
+    }
+
+    /** Add an element, what follows goes into it. */
+    private void startElement(String name) throws DynamicError
+    {
+        checkName(name);
+        if (depth >= MAX_NESTING_DEPTH)
+        {
+            throw new DynamicError(": nesting is too deep, the output has more than 10000 nested elements");
+        }
+        XmlElement e = new XmlElement(name);
+        flushText();
+        if (element == null)
+        {
+            if (doc.rootElement() != null) throw new DynamicError(" D06: the output has more than one root element");
+            doc.appendRaw(e);
+        }
+        else
+        {
+            element.appendRaw(e);
+        }
+        element = e;
+        depth++;
+    }
+
+    private void endElement()
+    {
+        depth--;
+        element = element.parent() instanceof XmlElement p ? p : null;
+    }
+
     /** All symbols of the node have been written. */
     private void leave() throws DynamicError
     {
         byte end = end_stack[top--];
         if (end == END_ELEMENT)
         {
-            depth--;
-            element = element.parent() instanceof XmlElement p ? p : null;
+            endElement();
         }
         else if (end == END_ATTRIBUTE)
         {

@@ -757,6 +757,24 @@ xmq --ixml=g.ixml -i 42 :to-xml    # <n><dec>42</dec></n>
 xmqj --ixml=g.ixml -i 42 :to-xml   # the priorities ... are not implemented in xmqj
 ```
 
+The new LALR+GLR parser (`imp/ixml/glr`) has them, but `xmqj` does not use it yet. `:generate-parser` needs them on its own.
+
+## xmq loses some of the parses of an ambiguous ixml input
+
+With a cost or a priority in the grammar, or with `--ixml-all-parses`, all parses are built. When a rule is used again over
+the same text while its first use is still being built, only the ways to split it found so far are used there
+(`reuse_translation` in `yaep_tree.c`). So parses are missing, and the tree chosen by cost is not always the cheapest:
+
+```sh
+printf "s = 'c', s, s | ." > g.ixml
+xmq --ixml=g.ixml --ixml-all-parses -i ccc :to-xml   # 4 of the 5 parses, c s(c s(c)) s is only there with one of its two
+printf "s =< 'c' | p. p =<<  | q | q, p. q =  | s, q." > g.ixml
+xmq --ixml=g.ixml -i cccccc :to-xml                  # a tree that costs 11, there is one that costs 9
+```
+
+Sometimes the same alternative is instead written twice. The new LALR+GLR parser of `xmqj` (`imp/ixml/glr/Chooser.java`) finds
+all of them, and can be used to check a fix: random grammars with costs differ in about 1 of 1000 parses.
+
 ## An avoided loop in an ixml grammar is still reported as ambiguous
 
 The tree is right, but `ixml:state="ambiguous"` is set, since any loop that costs 0 sets it (`next_candidate` in

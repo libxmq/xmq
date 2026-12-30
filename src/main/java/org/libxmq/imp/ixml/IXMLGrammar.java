@@ -35,6 +35,10 @@ public final class IXMLGrammar {
         public boolean packed;
         /** The alternatives, each a sequence of terms. */
         public final List<List<Term>> alternatives = new ArrayList<>();
+        /** The priority of each alternative, {[xmq prefer]} is 1, or null if none has a priority. */
+        public int[] priorities;
+        /** For the generated rule of a repetition, what it repeats, otherwise null. */
+        public Repetition repetition;
         final BitSet first = new BitSet(), follow = new BitSet();
         boolean nullable, productive;
         // Left recursion elimination (see eliminateLeftRecursion):
@@ -48,6 +52,12 @@ public final class IXMLGrammar {
         List<String> lr_wrap;
         Rule(String name) { this.name = name; }
     }
+    /** What the generated rule of a repetition was made from: x*, x+, x**s or x++s.
+     * @param item the x
+     * @param separator the s, or null
+     * @param optional true for * and **
+     * @param tail the second generated rule, or null */
+    public record Repetition(Term item, Term separator, boolean optional, Rule tail) { }
     /** A term: a call of a rule (ref), a character set (chars), an insertion or a not. */
     public static final class Term {
         /** Construct with default field values. */
@@ -64,7 +74,10 @@ public final class IXMLGrammar {
         public List<BitSet> not;
         // A negative lookahead !name, resolved into not after the grammar is read.
         String not_ref;
-        static Term call(String ref) { Term t = new Term(); t.ref = ref; return t; }
+        /** A call of a rule.
+         * @param ref the name of the rule
+         * @return the term, without a mark */
+        public static Term call(String ref) { Term t = new Term(); t.ref = ref; return t; }
         static Term match(BitSet chars) { Term t = new Term(); t.chars = chars; return t; }
     }
     /** Whether the rule was made for a group, a repetition or an option. These are named |0, |1, ... like
@@ -91,11 +104,23 @@ public final class IXMLGrammar {
     // The text of the last charset read, see Term.chars_text.
     private String charset_text;
 
-    /** Read a grammar using the parse_ixml_* productions from the C reader.
+    /** Read a grammar using the parse_ixml_* productions from the C reader. For the parsers that
+     * can not choose by priority, a grammar with one is refused.
      * @param source iXML source
      * @return normalized grammar
      */
     public static IXMLGrammar parse(String source) {
+        IXMLGrammar g = parseWithPriorities(source);
+        for (Rule r : g.rules.values()) {
+            if (r.priorities != null) throw new IllegalArgumentException("the priorities {[xmq prefer]}, {[xmq avoid]} and {[xmq prio N]} are not implemented in xmqj");
+        }
+        return g;
+    }
+    /** Read a grammar that can have the priorities {[xmq prefer]}, {[xmq avoid]} and {[xmq prio N]}.
+     * @param source iXML source
+     * @return normalized grammar
+     */
+    public static IXMLGrammar parseWithPriorities(String source) {
         IXMLGrammar g = new IXMLGrammar(source);
         g.parseIxml();
         return g;
@@ -186,10 +211,7 @@ public final class IXMLGrammar {
         while (true) {
             int c = peek();
             if (c == '{') {
-                // The priorities of xmq change which tree is chosen, so do not skip them silently as comments.
-                if (source.startsWith("{[xmq", pos) && pos + 5 < source.length() && "] \t\n\r".indexOf(source.charAt(pos + 5)) >= 0) {
-                    throw error("the priorities {[xmq prefer]}, {[xmq avoid]} and {[xmq prio N]} are not implemented in xmqj");
-                }
+                int begin = pos;
                 take(); int depth = 1;
                 while (depth != 0) {
                     c = take();
@@ -197,6 +219,8 @@ public final class IXMLGrammar {
                     if (c == '{') depth++;
                     if (c == '}') depth--;
                 }
+                // The other comments and pragmas are skipped.
+                if (source.startsWith("{[xmq", begin) && "] \t\n\r".indexOf(source.charAt(begin + 5)) >= 0) priority(source.substring(begin, pos));
             } else if (c == ' ' || c == '\t' || c == '\n' || c == '\r' ||
                        (c >= 0 && Character.getType(c) == Character.SPACE_SEPARATOR)) take();
             else return;
@@ -296,6 +320,23 @@ public final class IXMLGrammar {
         String value = source.substring(begin, pos); whitespace(); return value;
     }
     private String alias() { if (!eat('>')) return ""; whitespace(); return name(); }
+    // Whitespace at the start of an alternative, the only place for a priority.
+    private boolean alternative_start;
+    // The priority found there, or null.
+    private Integer priority;
+    // The rule whose alternatives are being read is =*.
+    private boolean in_packed;
+    // parse_ixml_xmq_pragma: {[xmq prefer]} is 1, {[xmq avoid]} is -1, and {[xmq prio 3]}.
+    private static final java.util.regex.Pattern PRIORITY =
+        java.util.regex.Pattern.compile("\\{\\[xmq[ \t\n\r]+(?:(prefer)|(avoid)|prio[ \t\n\r]+(-?[0-9]{1,9}))[ \t\n\r]*\\]\\}");
+    private void priority(String pragma) {
+        var m = PRIORITY.matcher(pragma);
+        if (!m.matches()) throw error("a pragma of xmq must be {[xmq prefer]}, {[xmq avoid]} or {[xmq prio N]}, where N has at most 9 digits");
+        if (!alternative_start) throw error("a priority must be first in an alternative");
+        if (priority != null) throw error("the alternative already has a priority");
+        if (in_packed) throw error("the rule " + current + " is =*, its alternatives can not have priorities");
+        priority = m.group(1) != null ? 1 : m.group(2) != null ? -1 : Integer.parseInt(m.group(3));
+    }
     private void parseRule() {
         String m = mark(), n = name(), a = alias();
         if (rules.containsKey(n)) throw error("duplicate rule: " + n);
@@ -305,7 +346,7 @@ public final class IXMLGrammar {
         if (!eat(':') && !eat('=')) throw error("expected equal or colon");
         while (eat('<')) r.cost++;
         if (eat('*')) r.packed = true;
-        whitespace(); r.alternatives.addAll(alts()); expect('.');
+        alts(r); expect('.');
     }
     /** A controlled ambiguity (=*) gives elements, so it can not be an attribute.
      *  Other rules can have costs =<, but not the rule itself. Like
@@ -336,17 +377,23 @@ public final class IXMLGrammar {
         }
     }
     // parse_ixml_alts / parse_ixml_alt; retain empty alternatives explicitly.
-    private List<List<Term>> alts() {
-        List<List<Term>> result = new ArrayList<>();
+    private void alts(Rule r) {
+        List<Integer> priorities = new ArrayList<>();
+        boolean any = false;
         do {
-            whitespace(); List<Term> sequence = new ArrayList<>();
+            in_packed = r.packed; priority = null; alternative_start = true;
+            whitespace();
+            alternative_start = false;
+            any |= priority != null;
+            priorities.add(priority == null ? 0 : priority);
+            List<Term> sequence = new ArrayList<>();
             if (peek() != '.' && peek() != ')' && peek() != ';' && peek() != '|') {
                 sequence.add(term());
                 while (eat(',')) { whitespace(); sequence.add(term()); }
             }
-            result.add(sequence);
+            r.alternatives.add(sequence);
         } while (eat(';') || eat('|'));
-        return result;
+        if (any) r.priorities = priorities.stream().mapToInt(Integer::intValue).toArray();
     }
     private Rule generated() {
         Rule r = new Rule("|" + serial++); r.mark = "-"; r.origin = current; rules.put(r.name, r); return r;
@@ -367,9 +414,13 @@ public final class IXMLGrammar {
         Rule tail = generated();
         tail.alternatives.add(separated ? List.of(sep, factor, call(tail)) : List.of(factor, call(tail)));
         tail.alternatives.add(List.of());
-        if (c == '*' && !separated) return call(tail);
+        if (c == '*' && !separated) {
+            tail.repetition = new Repetition(factor, null, true, null);
+            return call(tail);
+        }
         Rule head = generated(); head.alternatives.add(List.of(factor, call(tail)));
         if (c == '*') head.alternatives.add(List.of());
+        head.repetition = new Repetition(factor, sep, c == '*', tail);
         return call(head);
     }
     // The maximum depth of nested groups, the same as IXML_MAX_GROUP_DEPTH in ixml.c.
@@ -379,7 +430,7 @@ public final class IXMLGrammar {
         if (eat('(')) {
             // Like the C parser, limit nested groups ( ( ( ... ) ) ), each recurses through alts, term and factor.
             if (++group_depth > MAX_GROUP_DEPTH) throw error("groups are nested too deep, more than " + MAX_GROUP_DEPTH);
-            whitespace(); Rule r = generated(); r.alternatives.addAll(alts()); expect(')');
+            Rule r = generated(); alts(r); expect(')');
             group_depth--;
             return call(r);
         }

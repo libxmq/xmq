@@ -146,4 +146,87 @@ public class IxmlParserTest
             assertEquals("<s><w>" + w + "</w><w>x</w></s>", text(p.parseInputOrFailure(w + " x", false)));
         });
     }
+
+    private static final String NS = " xmlns:ixml=\"http://invisiblexml.org/NS\" ixml:state=\"ambiguous\"";
+    private static final String XMQ_NS = " xmlns:xmq=\"https://libxmq.org/ns\"";
+
+    /** The element of an alternative without a name. */
+    private static String unnamed(int position, String content)
+    {
+        return "<xmq:_ xmq:alternative=\"\" xmq:hidden=\"\" xmq:position=\"" + position + "\">" + content + "</xmq:_>";
+    }
+
+    private static String all(String grammar, String input)
+    {
+        return text(IxmlParser.compile(grammar, true).parseInputOrFailure(input, false));
+    }
+
+    @Test public void costs()
+    {
+        String words = " a =< 'x'. b = 'x'.";
+        assertEquals("<s><b>x</b></s>", parse("s = a | b." + words, "x"));
+        // The cost is that of everything inside.
+        assertEquals("<s><b>x</b><b>x</b></s>", parse("s = b, b | a, b | a, a." + words, "xx"));
+        assertEquals("<s><c><b>x</b></c></s>", parse("s = d | c. c = b. d = a." + words, "x"));
+        // A tie keeps the alternatives, but only the best ones.
+        assertEquals("<s xmlns:xmq=\"https://libxmq.org/ns\"" + NS.replace(" ixml:state", " xmq:ambiguous=\"\" ixml:state")
+                     + "><b xmq:alternative=\"\">x</b><c xmq:alternative=\"\">x</c></s>",
+                     parse("s = a | b | c. c = 'x'." + words, "x"));
+        // A loop that costs something is never the best tree, one that costs nothing is ambiguous.
+        assertEquals("<b><c>z</c></b>", parse("b =< c. c = 'z' | b.", "z"));
+        assertTrue(parse("s = b | 'y'. b = c. c = 'z' | b. q =< 'q'.", "z").contains("ixml:state=\"ambiguous\""));
+    }
+
+    @Test public void priorities()
+    {
+        assertEquals("<s><b>x</b></s>", parse("s = a | {[xmq prefer]} b. a = 'x'. b =<< 'x'.", "x"));
+        assertEquals("<s><b>x</b></s>", parse("s = {[xmq avoid]} a | b. a = 'x'. b = 'x'.", "x"));
+        assertEquals("<s><b>x</b></s>", parse("s = ({[xmq prio -2]} a | {[xmq\tprio -1 ]} b), 'y'?. a = 'x'. b = 'x'.", "x"));
+        // It does not choose between two ways to split the input.
+        assertTrue(parse("s = ({[xmq prefer]} a | b)*. a = 'xx'. b = 'x'+.", "xx").contains("xmq:ambiguous"));
+        for (String wrong : new String[] { "s = 'a', {[xmq prefer]} 'b'.", "s = {[xmq prefer]} {[xmq avoid]} 'b'.",
+                                           "s = {[xmq better]} 'b'.", "s = {[xmq prio 1234567890]} 'b'.",
+                                           "s =* {[xmq prefer]} 'b' | 'b'.", "{[xmq prefer]} s = 'b'." })
+        {
+            assertThrows(wrong, IllegalArgumentException.class, () -> IxmlParser.compile(wrong));
+        }
+        // Other pragmas and nested ones are comments.
+        assertEquals("<s>b</s>", parse("s = {[xmqs prefer]} { {[xmq prefer]} } 'b' {[nineml priority 2]}.", "b"));
+        // The LL(*) parsers can not choose, so they refuse.
+        assertThrows(IllegalArgumentException.class, () -> org.libxmq.imp.ixml.IXMLGrammar.parse("s = {[xmq prefer]} 'b'."));
+    }
+
+    @Test public void controlledAmbiguity()
+    {
+        // Hidden rules are marked, an alternative that is not a single rule is xmq:_.
+        assertEquals("<s" + XMQ_NS + "><i xmq:ambiguous=\"\" xmq:hidden=\"\"><a xmq:alternative=\"\">xy</a>" + unnamed(2, "<b>x</b><c>y</c>")
+                     + "<d xmq:alternative=\"\" xmq:hidden=\"\">xy</d></i>z</s>",
+                     parse("s = i, 'z'. -i =* a | b, c | d. a =<<< 'xy'. b = 'x'. c = 'y'. -d = 'xy'.", "xyz"));
+        // One alternative is not an ambiguity.
+        assertEquals("<s><i><a>x</a></i></s>", parse("s = i. i =* a | 'y'. a = 'x'.", "x"));
+        // It costs as much as its cheapest alternative.
+        assertEquals("<s><c>x</c></s>", parse("s = i | c. i =* a | b. a =<< 'x'. b =<<< 'x'. c =< 'x'.", "x"));
+        assertTrue(parse("s = i | c. i =* a | b. a =<< 'x'. b =<<< 'x'. c =<<< 'x'.", "x").startsWith("<s" + XMQ_NS + "><i xmq:ambiguous"));
+        // Two ways to split the input for an alternative is an ordinary ambiguity, unless the costs decide.
+        assertTrue(parse("s =* x, x. x = 'a'*.", "a").startsWith("<s" + NS + "><x"));
+        assertEquals("<s" + XMQ_NS + " xmq:ambiguous=\"\">" + unnamed(1, "<x/><y>a</y>") + unnamed(2, "a") + "</s>",
+                     parse("s =* x, y | 'a'. x = | c. y = 'a'?. c =< 'a'.", "a"));
+        assertEquals("dynamic error: a rule with =* is ambiguous inside an attribute",
+                     error("s = @k. k = i. -i =* a | b. a = 'x'. b = 'x'.", "x"));
+    }
+
+    @Test public void allParses()
+    {
+        // The five ways to split it, as two at the top and three with one inside.
+        String c = "<s>c<s/><s/></s>";
+        String two = " xmq:ambiguous=\"\">" + unnamed(1, "c<s/>" + c) + unnamed(1, "c" + c + "<s/>") + "</s>";
+        assertEquals("<s" + XMQ_NS + NS.replace(" ixml:state", " xmq:ambiguous=\"\" ixml:state") + ">" + unnamed(1, "c<s/><s" + two)
+                     + unnamed(1, "c" + c + c) + unnamed(1, "c<s" + two + "<s/>") + "</s>",
+                     all("s = 'c', s, s | .", "ccc"));
+        // A rule is never inside itself over the same input.
+        String ab = "<a xmq:alternative=\"\">x</a><b xmq:alternative=\"\">x</b>";
+        assertEquals("<s" + XMQ_NS + NS + "><i xmq:ambiguous=\"\"><i xmq:ambiguous=\"\" xmq:alternative=\"\">" + ab + "</i>" + ab + "</i></s>",
+                     all("s = i. i = i | a | b. a = 'x'. b = 'x'.", "x"));
+        assertEquals("<s>x</s>", all("s = 'x'.", "x"));
+    }
 }

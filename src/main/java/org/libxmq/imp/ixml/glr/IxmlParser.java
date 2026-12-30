@@ -9,10 +9,12 @@ import org.libxmq.imp.ixml.IxmlEngine;
 import org.libxmq.imp.xml.XmlDocument;
 
 /**
- * The LALR+GLR ixml parser, for any ixml grammar. A parse has two steps:
+ * The LALR+GLR ixml parser, for any ixml grammar. A parse has these steps:
  *
  * 1. GlrParser reads the input with the tables of the grammar (Tables) and gives a Forest.
- * 2. TreeWriter writes it as a document, following the ixml marks.
+ * 2. Chooser decides which trees of an ambiguous input to write, with the priorities, costs and =*
+ *    of the grammar. Not needed when there is nothing to choose.
+ * 3. TreeWriter writes the result as a document, following the ixml marks.
  *
  * Nothing here changes after compile, so several threads can parse with it at the same time.
  */
@@ -20,14 +22,16 @@ public final class IxmlParser implements IxmlEngine
 {
     private final Tables tables;
     private final boolean version_mismatch;
-    /** The grammar has costs or =*, that tell what to do with an ambiguity. */
+    /** Something tells what to do with an ambiguity, otherwise any of the trees will do. */
     private final boolean has_choices;
+    private final boolean all_parses;
 
-    private IxmlParser(IXMLGrammar ixml)
+    private IxmlParser(IXMLGrammar ixml, boolean all_parses)
     {
+        this.all_parses = all_parses;
         Repetitions.prepare(ixml);
         tables = new Tables(new Grammar(ixml));
-        has_choices = ixml.rules.values().stream().anyMatch(r -> r.cost > 0 || r.packed);
+        has_choices = all_parses || ixml.rules.values().stream().anyMatch(r -> r.cost > 0 || r.packed || r.priorities != null);
         version_mismatch = ixml.version_mismatch;
     }
 
@@ -37,7 +41,17 @@ public final class IxmlParser implements IxmlEngine
      * @throws IllegalArgumentException if the grammar has an error */
     public static IxmlParser compile(String source)
     {
-        return new IxmlParser(IXMLGrammar.parse(source));
+        return compile(source, false);
+    }
+
+    /** Compile a grammar.
+     * @param source the ixml grammar
+     * @param all_parses write all parses of an ambiguous input, as xmq:alternative elements
+     * @return the parser
+     * @throws IllegalArgumentException if the grammar has an error */
+    public static IxmlParser compile(String source, boolean all_parses)
+    {
+        return new IxmlParser(IXMLGrammar.parseWithPriorities(source), all_parses);
     }
 
     @Override
@@ -61,7 +75,9 @@ public final class IxmlParser implements IxmlEngine
         {
             try
             {
-                return TreeWriter.write(tables.grammar, parser.forest, buf, start, stop, version_mismatch, has_choices);
+                Chooser chooser = has_choices && parser.forest.has_alternatives
+                                ? new Chooser(tables.grammar, parser.forest, all_parses) : null;
+                return TreeWriter.write(tables.grammar, parser.forest, chooser, buf, start, stop, version_mismatch);
             }
             catch (TreeWriter.DynamicError e)
             {

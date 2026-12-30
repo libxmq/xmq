@@ -7,9 +7,9 @@
 #   SAME_FAILED         both reject the input, at the same position or with the same error code,
 #                       or both refuse the grammar. The texts of the messages may differ.
 #   SAME_BUT_AMBIGUOUS  both mark the result as ambiguous, with another tree. Only when the grammar
-#                       has no cost and no =*, so that nothing tells which tree to choose.
+#                       has no cost and no priority, so that nothing tells which tree to choose. What
+#                       a =* in such a grammar gives is only compared when nothing else is ambiguous.
 #   POSITION            both reject the input, but at another position. Reported, not a failure.
-#   NOT_YET             the new engine says that it does not support something yet. Not a failure.
 #   REFUSED             xmqj refuses a grammar that xmq uses.
 #   REJECT              only one of them accepts the input.
 #   DIFF                anything else.
@@ -26,7 +26,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BAD = ('REFUSED', 'REJECT', 'DIFF', 'TIMEOUT')
-ORDER = ('SAME', 'SAME_FAILED', 'SAME_BUT_AMBIGUOUS', 'POSITION', 'NOT_YET') + BAD
+ORDER = ('SAME', 'SAME_FAILED', 'SAME_BUT_AMBIGUOUS', 'POSITION') + BAD
 
 xmq, xmqj, out_dir, jobs, timeout = sys.argv[1:]
 jobs = int(jobs) or os.cpu_count()
@@ -68,9 +68,9 @@ def failure(out):
 
 
 def has_choice(grammar):
-    """True if the grammar has a cost or a controlled ambiguity (=*), they decide which tree to give."""
+    """True if the grammar has a cost or a priority, they decide which tree to give."""
     p = subprocess.run([xmq, 'library/core/ixmlnotcost.ixml', grammar, ':select',
-                        'count(//@cost|//@ambiguity)', ':to-text'], capture_output=True)
+                        'count(//@cost|//@prio)', ':to-text'], capture_output=True)
     # A grammar that cannot be read here counts as having one, then a difference is reported.
     return p.returncode != 0 or p.stdout.strip() != b'0'
 
@@ -79,8 +79,6 @@ def classify(case, c, j):
     """The class of a case and a note, from the results of xmq and xmqj."""
     if c[0] is None or j[0] is None:
         return 'TIMEOUT', 'xmq' if c[0] is None else 'xmqj'
-    if b'not implemented yet' in j[2]:
-        return 'NOT_YET', first_line(j[2])
     if c[0] == j[0] and c[1] == j[1]:
         return ('SAME' if c[0] == 0 else 'SAME_FAILED'), ''
     # Without any output the grammar was refused.

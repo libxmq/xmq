@@ -3,7 +3,7 @@
 #
 # Compare the ixml engine of xmqj with that of xmq, on every grammar and input of:
 #   tests/ixml/correct/*            the ixml community group examples
-#   tests/ixml_{parse,not,cost,leftrec}_*.test
+#   tests/ixml_{parse,not,cost,prio,leftrec}_*.test
 #   library/*/test-*/*.inp          the library grammars
 #
 # Each case is run as: xmq --ixml=GRAMMAR ARGS INPUT :to-xml, and the same with xmqj. The
@@ -47,7 +47,7 @@ do
     if [ -f "${g%.ixml}.inp" ]; then add_case "correct_$(basename "$g" .ixml)" "$g" "${g%.ixml}.inp"; fi
 done
 
-for t in tests/ixml_parse_*.test tests/ixml_not_*.test tests/ixml_cost_*.test tests/ixml_leftrec_*.test
+for t in tests/ixml_parse_*.test tests/ixml_not_*.test tests/ixml_cost_*.test tests/ixml_prio_*.test tests/ixml_leftrec_*.test
 do
     n=$(basename "$t" .test)
     args=$(sed -n 's/^ARGS=//p' "$t" | tr -d '\n')

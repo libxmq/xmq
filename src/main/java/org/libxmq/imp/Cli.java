@@ -111,6 +111,7 @@ final class Cli
     boolean trim_none, trim_heuristic, no_merge, lines, no_input, in_is_content;
     /** --ixml-fail-silent: a rejected ixml input gives an empty document. */
     boolean ixml_fail_silent;
+    boolean ixml_all_parses; // Only used by the new ixml engine.
     String select_xpath;              // :parse --select=XPATH parses the text of these elements.
     boolean select_replace_content;   // --replace-content, else the result replaces the whole element.
     boolean select_unwrap;            // --unwrap, the children of the generated root replace the content.
@@ -300,13 +301,13 @@ final class Cli
     }
 
     /** Compile the grammar of --ixml. XMQJ_IXML=glr chooses the new LALR+GLR engine, see tests/test_ixml_glr.sh. */
-    static IxmlEngine compileIxml(String source) throws Exit
+    IxmlEngine compileIxml(String source) throws Exit
     {
         if ("glr".equals(System.getenv("XMQJ_IXML")))
         {
             try
             {
-                return IxmlParser.compile(source);
+                return IxmlParser.compile(source, ixml_all_parses);
             }
             catch (IllegalArgumentException e)
             {
@@ -320,20 +321,6 @@ final class Cli
         catch (IllegalArgumentException e)
         {
             throw fail("xmq: the ixml grammar is not LL(*), xmqj can only use LL(*) grammars for now.\n" + e.getMessage());
-        }
-    }
-
-    /** Parse with the grammar of --ixml, a rejected input gives the failure document. */
-    static XmlDocument parseIxml(IxmlEngine ixml, String input, boolean silent) throws Exit
-    {
-        try
-        {
-            return ixml.parseInputOrFailure(input, silent);
-        }
-        catch (UnsupportedOperationException e)
-        {
-            // Only with XMQJ_IXML=glr, until that engine is complete.
-            throw fail("xmq: the ixml engine glr: " + e.getMessage());
         }
     }
 
@@ -418,8 +405,8 @@ final class Cli
             throw fail("xmq: the global option " + optionString(name, value) + " is not implemented in xmqj yet");
         // Logging and things that do not change the result.
         // default-collation is for the XPath 3.1 commands, which xmqj does not have.
-        case "debug", "verbose", "trace", "log-xmq", "progress", "yes", "force-download", "default-collation",
-             "ixml-all-parses" -> { }
+        case "debug", "verbose", "trace", "log-xmq", "progress", "yes", "force-download", "default-collation" -> { }
+        case "ixml-all-parses" -> ixml_all_parses = true;
         case "default-element-namespace" -> default_element_namespace = value == null ? "" : value;
         case "ixml-fail-silent" -> ixml_fail_silent = true;
         case "select" -> select_xpath = value;
@@ -1123,7 +1110,7 @@ final class Cli
         {
             // A rejected input is output as a failure document, ixml(ixml:state=failed){info=...},
             // like in the C version, and xmq exits with 1.
-            XmlDocument d = parseIxml(ixml, content, ixml_fail_silent);
+            XmlDocument d = ixml.parseInputOrFailure(content, ixml_fail_silent);
             if (IxmlFailure.isFailure(d) || (ixml_fail_silent && d.rootElement() == null))
             {
                 ixml_failed = true;
@@ -1272,7 +1259,7 @@ final class Cli
         String source = nodeName(sp.node);
         if (ixml != null)
         {
-            XmlDocument d = parseIxml(ixml, text, false);
+            XmlDocument d = ixml.parseInputOrFailure(text, false);
             if (IxmlFailure.isFailure(d))
             {
                 XmlNode info = null;
