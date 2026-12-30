@@ -543,9 +543,22 @@ public final class XPath31Decimal
         return fit(m, 37 - exponent, d < 0, ROUND_HALF_DOWN, out);
     }
 
+    // The powers of ten that are exact as doubles.
+    private static final double[] POW10 =
+    {
+        1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
+        1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22
+    };
+
     // xp3_dec_to_double
     static double toDouble(Dec d)
     {
+        // Both are exact as doubles, so the division is correctly rounded, like the string below.
+        if (d.hi == 0 && d.lo >= 0 && d.lo <= 1L << 53 && d.scale >= 0 && d.scale < POW10.length)
+        {
+            double v = d.lo / POW10[d.scale];
+            return d.neg ? -v : v;
+        }
         return Double.parseDouble(toString(d));
     }
 

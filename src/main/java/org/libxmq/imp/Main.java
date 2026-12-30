@@ -119,7 +119,7 @@ public class Main
         // The command line is parsed with the grammar src/main/internal_library/xmqcli.ixml, see Cli.
         // Like the C version (and libxslt), transforms and deep documents recurse deeply,
         // run the command line in a thread with a large stack.
-        int[] result = new int[1];
+        int[] result = { 1 }; // When the command line ends with an exception.
         Thread t = new Thread(null, () -> result[0] = Cli.run(args), "xmqj", 1L << 30);
         t.start();
         try

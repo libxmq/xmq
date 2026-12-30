@@ -214,7 +214,17 @@ public final class XPath31
     /** A sequence of items (Xp3Seq). */
     static final class Seq
     {
-        final List<Item> it = new ArrayList<>();
+        final List<Item> it;
+
+        Seq()
+        {
+            it = new ArrayList<>();
+        }
+
+        Seq(List<Item> it)
+        {
+            this.it = it;
+        }
 
         int n()
         {
@@ -224,6 +234,32 @@ public final class XPath31
         Item get(int i)
         {
             return it.get(i);
+        }
+    }
+
+    /** The integers of a range, made when they are used. So 1 to 10000000 needs no memory. */
+    private static final class RangeList extends java.util.AbstractList<Item> implements java.util.RandomAccess
+    {
+        private final long from;
+        private final int size;
+
+        RangeList(long from, int size)
+        {
+            this.from = from;
+            this.size = size;
+        }
+
+        @Override
+        public Item get(int i)
+        {
+            java.util.Objects.checkIndex(i, size);
+            return integerItem(from + i);
+        }
+
+        @Override
+        public int size()
+        {
+            return size;
         }
     }
 
@@ -993,8 +1029,8 @@ public final class XPath31
 
     // Errors ////////////////////////////////////////////////////////////////////////////////
 
-    /** The longest prefix of s that has at most max bytes in UTF-8. C cuts its buffers at a byte,
-        also inside a character, Java at the character before. */
+    /** The longest prefix of s that has at most max bytes in UTF-8, as C cuts a message:
+        a character that does not fit is dropped (xp3_copy_message). */
     static String cutBytes(String s, int max)
     {
         if (s.length() * 3 <= max) return s;
@@ -1098,7 +1134,7 @@ public final class XPath31
     // xp3_seq1
     static Seq seq1(Item it)
     {
-        Seq s = new Seq();
+        Seq s = new Seq(new ArrayList<>(1));
         s.it.add(it);
         return s;
     }
@@ -3821,16 +3857,10 @@ public final class XPath31
         Item y = atomicOpt(c, a.kids.get(1), f, "right operand of to");
         if (y == null) return new Seq();
         long from = rangeBound(c, x), to = rangeBound(c, y);
-        Seq s = new Seq();
-        if (from > to) return s;
+        if (from > to) return new Seq();
         // The difference is unsigned.
         if (Long.compareUnsigned(to - from, MAX_RANGE) >= 0) throw raise("XPDY0130", "the range " + from + " to " + to + " is too large");
-        for (long i = from; ; i++)
-        {
-            s.it.add(integerItem(i));
-            if (i == to) break;
-        }
-        return s;
+        return new Seq(new RangeList(from, (int)(to - from) + 1));
     }
 
     // xp3_nodes_operand
@@ -9631,8 +9661,22 @@ public final class XPath31
 
     /** Evaluate the expression as above and make the items of its result, a map or an array is an
         element in the json mapping of xmq with maps_as_elements. */
-    // xp3_evaluate, xp3_make_result
+    // xp3_evaluate
     static List<XPath31Query.Item> evaluateResult(String expr, XmlNode context, Settings settings, boolean mapsAsElements)
+    {
+        try
+        {
+            return makeResult(expr, context, settings, mapsAsElements);
+        }
+        catch (OutOfMemoryError e)
+        {
+            // The values of the evaluation are garbage now, so there is memory for the message.
+            throw raise("XPDY0130", "out of memory");
+        }
+    }
+
+    // xp3_make_result
+    private static List<XPath31Query.Item> makeResult(String expr, XmlNode context, Settings settings, boolean mapsAsElements)
     {
         Ctx c = new Ctx();
         Seq s = evaluate(c, expr, context, settings);

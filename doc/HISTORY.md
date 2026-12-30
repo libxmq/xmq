@@ -877,3 +877,8 @@ as `xmq`. In xmq `day[Dwo]` no longer gives `dayoneth`, and a component that is 
 
 `:select3`, `:delete3`, `:replace3` and `:for-each3` work in `xmqj` as in `xmq`, `make testcj` compares them. In xmq `:for-each` no
 longer crashes on a `${name}` when the element has a text, nor `:delete3` on nodes that the expression made.
+
+## 2026-12-30 Fuzzing and speed of XPath 3.1 in xmqj
+
+About 300000 fuzz inputs give the same result in xmq and xmqj. A range like `1 to 10000000` needs no memory in xmqj, and running out of
+memory is the error XPDY0130. The messages of xmq are cut at a whole character, no longer inside one.
