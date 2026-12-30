@@ -979,7 +979,13 @@ static bool x30_is_original(Xslt30Name name)
 /** The component that a name in the package refers to. */
 static const Xslt30Component *x30_find_component(Xslt30Compiler *c, const Xslt30Package *from, Xslt30ComponentKind kind, Xslt30Name name)
 {
-    if (x30_is_original(name) && (kind == XSLT30_C_TEMPLATE || kind == XSLT30_C_ATTRIBUTE_SET)) return xml_xslt30_original(c, NULL, kind);
+    if (x30_is_original(name) && (kind == XSLT30_C_TEMPLATE || kind == XSLT30_C_ATTRIBUTE_SET))
+    {
+        const char *code, *message;
+        const Xslt30Component *k = xml_xslt30_original(c, kind, &code, &message);
+        if (!k) xml_xslt30_raise(c, NULL, code, "%s", message);
+        return k;
+    }
     return xml_xslt30_bind(c->s, from, kind, name, 0);
 }
 

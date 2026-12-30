@@ -3426,6 +3426,8 @@ typedef struct Xslt30Compiler
     Xp3Host host;
     const char *pattern_error;            // A function that patterns must not call was found.
     bool in_pattern;
+    const char *original_code;            // The expression refers to an xsl:original that is not there, or NULL,
+    const char *original_message;         // it is raised when the expression has been compiled.
     const char *name_code;                // The error of an invalid name, NULL for XTSE0020.
     const Xslt30Instr *at;                // The position of an error without a node.
     Xslt30Local *scope;
@@ -3521,8 +3523,8 @@ const size_t *xml_xslt30_named_rules(const Xslt30Mode *m, const char *name, size
 const Xslt30Mode *xml_xslt30_overridden_mode(Xslt30Compiler *c, const Xslt30Component *k, Xslt30Name name, Xslt30Visibility *vis);
 /** The visibility of a mode of its package. */
 Xslt30Visibility xml_xslt30_mode_visibility(Xslt30Compiler *c, const Xslt30Mode *m);
-/** The component that xsl:original refers to in the component that is being compiled. */
-const Xslt30Component *xml_xslt30_original(Xslt30Compiler *c, const XMQNode *node, Xslt30ComponentKind kind);
+/** The component that xsl:original refers to in the component that is being compiled, or NULL and the error. */
+const Xslt30Component *xml_xslt30_original(const Xslt30Compiler *c, Xslt30ComponentKind kind, const char **code, const char **message);
 /** Set the callbacks that expressions use to find variables and functions. */
 void xml_xslt30_set_names(Xslt30Compiler *c);
 /** Replace the callbacks with one for fn:function-lookup when the stylesheet runs. */
@@ -109024,6 +109026,12 @@ static Xp3Expr *x30_keep_expr(Xslt30Compiler *c, Xp3Expr *e)
     return e;
 }
 
+/** Raise the error of an xsl:original in the expression, not while it is compiled since that would leak it. */
+static void x30_check_original(Xslt30Compiler *c, const XMQNode *node)
+{
+    if (c->original_code) xml_xslt30_raise(c, node, c->original_code, "%s", c->original_message);
+}
+
 Xp3Expr *xml_xslt30_expr(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text, bool type)
 {
     Xp3Error error;
@@ -109031,13 +109039,16 @@ Xp3Expr *xml_xslt30_expr(Xslt30Compiler *c, const XMQNode *node, const Xslt30Sta
     // The static context of a value given to the transform has no package.
     settings.decimal_formats = st->package ? st->package->formats : NULL;
     settings.num_decimal_formats = st->package ? st->package->num_formats : 0;
+    c->original_code = NULL;
     Xp3Expr *e = type ? xp3_compile_type(text, &settings, &error) : xp3_compile(text, &settings, &error);
+    if (e) x30_keep_expr(c, e);
+    x30_check_original(c, node);
     if (!e)
     {
         xml_xslt30_raise(c, node, error.not_implemented ? "" : error.code, "%s in %s \"%.200s\"", error.message,
                          type ? "the type" : "the expression", text);
     }
-    return x30_keep_expr(c, e);
+    return e;
 }
 
 Xp3Expr *xml_xslt30_pattern(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text)
@@ -109049,9 +109060,11 @@ Xp3Expr *xml_xslt30_pattern(Xslt30Compiler *c, const XMQNode *node, const Xslt30
     settings.num_decimal_formats = st->package ? st->package->num_formats : 0;
     c->in_pattern = true;
     c->pattern_error = NULL;
+    c->original_code = NULL;
     Xp3Expr *e = xp3_compile_pattern(text, &settings, &error);
     c->in_pattern = false;
     if (e) x30_keep_expr(c, e);
+    x30_check_original(c, node);
     if (c->pattern_error) xml_xslt30_raise(c, node, c->pattern_error, "the function cannot be called in the pattern \"%.200s\"", text);
     if (!e)
     {
@@ -109581,7 +109594,7 @@ static bool x30_find_variable(void *data, const char *uri, const char *local, si
         return true;
     }
     const Xslt30Component *g;
-    if (uri && !strcmp(uri, XSLT30_NS) && !strcmp(local, "original")) g = xml_xslt30_original(c, NULL, XSLT30_C_VARIABLE);
+    if (uri && !strcmp(uri, XSLT30_NS) && !strcmp(local, "original")) g = xml_xslt30_original(c, XSLT30_C_VARIABLE, &c->original_code, &c->original_message);
     else g = xml_xslt30_bind(c->s, package, XSLT30_C_VARIABLE, name, 0);
     // A global variable is not in scope in its own declaration.
     if (!g || g == c->component) return false;
@@ -109600,8 +109613,8 @@ static const Xp3HostFunction *x30_find_function(void *data, const char *uri, con
     const Xslt30Component *f;
     if (!strcmp(uri, XSLT30_NS) && !strcmp(local, "original"))
     {
-        f = xml_xslt30_original(c, NULL, XSLT30_C_FUNCTION);
-        if (f->arity != arity) return NULL;
+        f = xml_xslt30_original(c, XSLT30_C_FUNCTION, &c->original_code, &c->original_message);
+        if (!f || f->arity != arity) return NULL;
     }
     else f = xml_xslt30_bind(c->s, package, XSLT30_C_FUNCTION, name, arity);
     return f ? &f->function : NULL;
@@ -111358,7 +111371,13 @@ static bool x30_is_original(Xslt30Name name)
 /** The component that a name in the package refers to. */
 static const Xslt30Component *x30_find_component(Xslt30Compiler *c, const Xslt30Package *from, Xslt30ComponentKind kind, Xslt30Name name)
 {
-    if (x30_is_original(name) && (kind == XSLT30_C_TEMPLATE || kind == XSLT30_C_ATTRIBUTE_SET)) return xml_xslt30_original(c, NULL, kind);
+    if (x30_is_original(name) && (kind == XSLT30_C_TEMPLATE || kind == XSLT30_C_ATTRIBUTE_SET))
+    {
+        const char *code, *message;
+        const Xslt30Component *k = xml_xslt30_original(c, kind, &code, &message);
+        if (!k) xml_xslt30_raise(c, NULL, code, "%s", message);
+        return k;
+    }
     return xml_xslt30_bind(c->s, from, kind, name, 0);
 }
 
@@ -118417,15 +118436,21 @@ void xml_xslt30_check_packages(Xslt30Compiler *c)
     }
 }
 
-const Xslt30Component *xml_xslt30_original(Xslt30Compiler *c, const XMQNode *node, Xslt30ComponentKind kind)
+const Xslt30Component *xml_xslt30_original(const Xslt30Compiler *c, Xslt30ComponentKind kind, const char **code, const char **message)
 {
     const Xslt30Component *k = c->component;
     if (!k || !k->overrides || k->kind != kind || !k->original)
     {
-        xml_xslt30_raise(c, node, kind == XSLT30_C_VARIABLE ? "XPST0008" : kind == XSLT30_C_FUNCTION ? "XPST0017" : "XTSE0650",
-                         "xsl:original is only in a component in xsl:override");
+        *code = kind == XSLT30_C_VARIABLE ? "XPST0008" : kind == XSLT30_C_FUNCTION ? "XPST0017" : "XTSE0650";
+        *message = "xsl:original is only in a component in xsl:override";
+        return NULL;
     }
-    if (k->original->visibility == XSLT30_VIS_ABSTRACT) xml_xslt30_raise(c, node, "XTSE3075", "xsl:original refers to an abstract component");
+    if (k->original->visibility == XSLT30_VIS_ABSTRACT)
+    {
+        *code = "XTSE3075";
+        *message = "xsl:original refers to an abstract component";
+        return NULL;
+    }
     return k->original;
 }
 

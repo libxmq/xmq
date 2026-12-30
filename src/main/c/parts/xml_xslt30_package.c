@@ -949,15 +949,21 @@ void xml_xslt30_check_packages(Xslt30Compiler *c)
     }
 }
 
-const Xslt30Component *xml_xslt30_original(Xslt30Compiler *c, const XMQNode *node, Xslt30ComponentKind kind)
+const Xslt30Component *xml_xslt30_original(const Xslt30Compiler *c, Xslt30ComponentKind kind, const char **code, const char **message)
 {
     const Xslt30Component *k = c->component;
     if (!k || !k->overrides || k->kind != kind || !k->original)
     {
-        xml_xslt30_raise(c, node, kind == XSLT30_C_VARIABLE ? "XPST0008" : kind == XSLT30_C_FUNCTION ? "XPST0017" : "XTSE0650",
-                         "xsl:original is only in a component in xsl:override");
+        *code = kind == XSLT30_C_VARIABLE ? "XPST0008" : kind == XSLT30_C_FUNCTION ? "XPST0017" : "XTSE0650";
+        *message = "xsl:original is only in a component in xsl:override";
+        return NULL;
     }
-    if (k->original->visibility == XSLT30_VIS_ABSTRACT) xml_xslt30_raise(c, node, "XTSE3075", "xsl:original refers to an abstract component");
+    if (k->original->visibility == XSLT30_VIS_ABSTRACT)
+    {
+        *code = "XTSE3075";
+        *message = "xsl:original refers to an abstract component";
+        return NULL;
+    }
     return k->original;
 }
 

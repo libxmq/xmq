@@ -580,6 +580,8 @@ typedef struct Xslt30Compiler
     Xp3Host host;
     const char *pattern_error;            // A function that patterns must not call was found.
     bool in_pattern;
+    const char *original_code;            // The expression refers to an xsl:original that is not there, or NULL,
+    const char *original_message;         // it is raised when the expression has been compiled.
     const char *name_code;                // The error of an invalid name, NULL for XTSE0020.
     const Xslt30Instr *at;                // The position of an error without a node.
     Xslt30Local *scope;
@@ -675,8 +677,8 @@ const size_t *xml_xslt30_named_rules(const Xslt30Mode *m, const char *name, size
 const Xslt30Mode *xml_xslt30_overridden_mode(Xslt30Compiler *c, const Xslt30Component *k, Xslt30Name name, Xslt30Visibility *vis);
 /** The visibility of a mode of its package. */
 Xslt30Visibility xml_xslt30_mode_visibility(Xslt30Compiler *c, const Xslt30Mode *m);
-/** The component that xsl:original refers to in the component that is being compiled. */
-const Xslt30Component *xml_xslt30_original(Xslt30Compiler *c, const XMQNode *node, Xslt30ComponentKind kind);
+/** The component that xsl:original refers to in the component that is being compiled, or NULL and the error. */
+const Xslt30Component *xml_xslt30_original(const Xslt30Compiler *c, Xslt30ComponentKind kind, const char **code, const char **message);
 /** Set the callbacks that expressions use to find variables and functions. */
 void xml_xslt30_set_names(Xslt30Compiler *c);
 /** Replace the callbacks with one for fn:function-lookup when the stylesheet runs. */

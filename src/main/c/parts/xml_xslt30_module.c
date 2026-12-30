@@ -331,6 +331,12 @@ static Xp3Expr *x30_keep_expr(Xslt30Compiler *c, Xp3Expr *e)
     return e;
 }
 
+/** Raise the error of an xsl:original in the expression, not while it is compiled since that would leak it. */
+static void x30_check_original(Xslt30Compiler *c, const XMQNode *node)
+{
+    if (c->original_code) xml_xslt30_raise(c, node, c->original_code, "%s", c->original_message);
+}
+
 Xp3Expr *xml_xslt30_expr(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text, bool type)
 {
     Xp3Error error;
@@ -338,13 +344,16 @@ Xp3Expr *xml_xslt30_expr(Xslt30Compiler *c, const XMQNode *node, const Xslt30Sta
     // The static context of a value given to the transform has no package.
     settings.decimal_formats = st->package ? st->package->formats : NULL;
     settings.num_decimal_formats = st->package ? st->package->num_formats : 0;
+    c->original_code = NULL;
     Xp3Expr *e = type ? xp3_compile_type(text, &settings, &error) : xp3_compile(text, &settings, &error);
+    if (e) x30_keep_expr(c, e);
+    x30_check_original(c, node);
     if (!e)
     {
         xml_xslt30_raise(c, node, error.not_implemented ? "" : error.code, "%s in %s \"%.200s\"", error.message,
                          type ? "the type" : "the expression", text);
     }
-    return x30_keep_expr(c, e);
+    return e;
 }
 
 Xp3Expr *xml_xslt30_pattern(Xslt30Compiler *c, const XMQNode *node, const Xslt30Static *st, const char *text)
@@ -356,9 +365,11 @@ Xp3Expr *xml_xslt30_pattern(Xslt30Compiler *c, const XMQNode *node, const Xslt30
     settings.num_decimal_formats = st->package ? st->package->num_formats : 0;
     c->in_pattern = true;
     c->pattern_error = NULL;
+    c->original_code = NULL;
     Xp3Expr *e = xp3_compile_pattern(text, &settings, &error);
     c->in_pattern = false;
     if (e) x30_keep_expr(c, e);
+    x30_check_original(c, node);
     if (c->pattern_error) xml_xslt30_raise(c, node, c->pattern_error, "the function cannot be called in the pattern \"%.200s\"", text);
     if (!e)
     {
@@ -888,7 +899,7 @@ static bool x30_find_variable(void *data, const char *uri, const char *local, si
         return true;
     }
     const Xslt30Component *g;
-    if (uri && !strcmp(uri, XSLT30_NS) && !strcmp(local, "original")) g = xml_xslt30_original(c, NULL, XSLT30_C_VARIABLE);
+    if (uri && !strcmp(uri, XSLT30_NS) && !strcmp(local, "original")) g = xml_xslt30_original(c, XSLT30_C_VARIABLE, &c->original_code, &c->original_message);
     else g = xml_xslt30_bind(c->s, package, XSLT30_C_VARIABLE, name, 0);
     // A global variable is not in scope in its own declaration.
     if (!g || g == c->component) return false;
@@ -907,8 +918,8 @@ static const Xp3HostFunction *x30_find_function(void *data, const char *uri, con
     const Xslt30Component *f;
     if (!strcmp(uri, XSLT30_NS) && !strcmp(local, "original"))
     {
-        f = xml_xslt30_original(c, NULL, XSLT30_C_FUNCTION);
-        if (f->arity != arity) return NULL;
+        f = xml_xslt30_original(c, XSLT30_C_FUNCTION, &c->original_code, &c->original_message);
+        if (!f || f->arity != arity) return NULL;
     }
     else f = xml_xslt30_bind(c->s, package, XSLT30_C_FUNCTION, name, arity);
     return f ? &f->function : NULL;
