@@ -9997,8 +9997,11 @@ static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         memset(e, 0, sizeof(*e));
         // The transformation evaluates expressions in contexts of its own.
         size_t depth = c->depth;
+        const char *stack = c->stack;
+        if (!stack) xp3_ctx_limit_stack(c);
         const Xp3Value *v = c->transform(c->transform_data, c, xp3_to_host(c, options), c->st->base_uri, e);
         c->depth = depth;
+        c->stack = stack;
         return xp3_from_host(c, v, e);
     }
     case XP3_FN_COLLECTION:
@@ -11233,6 +11236,12 @@ void xp3_ctx_limit_stack(Xp3Ctx *c)
 #endif
     c->stack = xp3_stack_position();
     c->max_stack = size / 8 * 7;
+}
+
+void xp3_ctx_share_stack(Xp3Ctx *c, const Xp3Ctx *other)
+{
+    c->stack = other->stack;
+    c->max_stack = other->max_stack;
 }
 
 bool xp3_ctx_has_stack(const Xp3Ctx *c)

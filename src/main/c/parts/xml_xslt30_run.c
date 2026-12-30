@@ -1914,7 +1914,9 @@ Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, X
         r->host.space = x30_on_space;
         if (start->loader) r->host.load = x30_on_load;
         r->ctx = r->own.ctx = xp3_ctx_new(&r->settings, &r->host);
-        if (r->ctx) xp3_ctx_limit_stack(r->ctx);
+        // The stack is shared with the run that calls fn:transform.
+        if (r->ctx && start->caller) xp3_ctx_share_stack(r->ctx, start->caller);
+        else if (r->ctx) xp3_ctx_limit_stack(r->ctx);
         if (r->ctx) xp3_ctx_number_after(r->ctx, s->ctx);
         r->globals = (const Xp3Value**)calloc(s->num_globals + 1, sizeof(Xp3Value*));
         r->evaluating = (bool*)calloc(s->num_globals + 1, sizeof(bool));

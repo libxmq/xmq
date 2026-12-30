@@ -511,6 +511,7 @@ typedef struct Xslt30Settings
     /** The packages that xsl:use-package can use, the caller owns them. */
     XmlDom *const *packages;
     size_t num_packages;
+    size_t transform_depth;            // The number of calls of fn:transform around the compile.
 } Xslt30Settings;
 
 /** Compile the stylesheet, the document node of dom is an xsl:stylesheet, an xsl:package or a
@@ -742,6 +743,9 @@ typedef struct Xslt30Start
     /** How fn:transform compiles a stylesheet: the modules, the packages and the collations. NULL
         for the defaults (files, no packages). */
     const struct Xslt30Settings *compile;
+    /** The number of calls of fn:transform around the run, and the context of the innermost one. */
+    size_t transform_depth;
+    const Xp3Ctx *caller;
 } Xslt30Start;
 
 /** The data of Xp3Settings.transform: how fn:transform compiles a stylesheet (NULL for the

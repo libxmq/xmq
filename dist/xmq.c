@@ -2798,6 +2798,8 @@ uint64_t xp3_value_hash(const Xp3Value *v);
 /** Limit the nesting by the stack that is used from here on to seven eighths of its size. The
     calls of host functions do it themselves, a host that nests in other ways too begins with it. */
 void xp3_ctx_limit_stack(Xp3Ctx *c);
+/** The same, but the stack that is used is that since the limit of the other context began. */
+void xp3_ctx_share_stack(Xp3Ctx *c, const Xp3Ctx *other);
 bool xp3_ctx_has_stack(const Xp3Ctx *c);
 /** Whether the host function being called was called through a function item, the context
     item is then the one where the item was made. */
@@ -3357,6 +3359,7 @@ typedef struct Xslt30Settings
     /** The packages that xsl:use-package can use, the caller owns them. */
     XmlDom *const *packages;
     size_t num_packages;
+    size_t transform_depth;            // The number of calls of fn:transform around the compile.
 } Xslt30Settings;
 
 /** Compile the stylesheet, the document node of dom is an xsl:stylesheet, an xsl:package or a
@@ -3588,6 +3591,9 @@ typedef struct Xslt30Start
     /** How fn:transform compiles a stylesheet: the modules, the packages and the collations. NULL
         for the defaults (files, no packages). */
     const struct Xslt30Settings *compile;
+    /** The number of calls of fn:transform around the run, and the context of the innermost one. */
+    size_t transform_depth;
+    const Xp3Ctx *caller;
 } Xslt30Start;
 
 /** The data of Xp3Settings.transform: how fn:transform compiles a stylesheet (NULL for the
@@ -105807,8 +105813,11 @@ static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         memset(e, 0, sizeof(*e));
         // The transformation evaluates expressions in contexts of its own.
         size_t depth = c->depth;
+        const char *stack = c->stack;
+        if (!stack) xp3_ctx_limit_stack(c);
         const Xp3Value *v = c->transform(c->transform_data, c, xp3_to_host(c, options), c->st->base_uri, e);
         c->depth = depth;
+        c->stack = stack;
         return xp3_from_host(c, v, e);
     }
     case XP3_FN_COLLECTION:
@@ -107043,6 +107052,12 @@ void xp3_ctx_limit_stack(Xp3Ctx *c)
 #endif
     c->stack = xp3_stack_position();
     c->max_stack = size / 8 * 7;
+}
+
+void xp3_ctx_share_stack(Xp3Ctx *c, const Xp3Ctx *other)
+{
+    c->stack = other->stack;
+    c->max_stack = other->max_stack;
 }
 
 bool xp3_ctx_has_stack(const Xp3Ctx *c)
@@ -114826,7 +114841,9 @@ Xslt30Run *xml_xslt30_run(const Xslt30Stylesheet *s, const Xslt30Start *start, X
         r->host.space = x30_on_space;
         if (start->loader) r->host.load = x30_on_load;
         r->ctx = r->own.ctx = xp3_ctx_new(&r->settings, &r->host);
-        if (r->ctx) xp3_ctx_limit_stack(r->ctx);
+        // The stack is shared with the run that calls fn:transform.
+        if (r->ctx && start->caller) xp3_ctx_share_stack(r->ctx, start->caller);
+        else if (r->ctx) xp3_ctx_limit_stack(r->ctx);
         if (r->ctx) xp3_ctx_number_after(r->ctx, s->ctx);
         r->globals = (const Xp3Value**)calloc(s->num_globals + 1, sizeof(Xp3Value*));
         r->evaluating = (bool*)calloc(s->num_globals + 1, sizeof(bool));
@@ -118465,6 +118482,9 @@ const Xslt30Component *xml_xslt30_original(const Xslt30Compiler *c, Xslt30Compon
    as long as the context of the call, since the results (nodes, and with delivery-format raw also
    functions) belong to the run. */
 
+// A stylesheet that transforms with itself ends here, every level is compiled and run in memory.
+#define X30T_MAX_DEPTH 100
+
 /** What a call of fn:transform keeps until the context of the call is freed. */
 typedef struct X30tKept
 {
@@ -118837,6 +118857,15 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
         return NULL;
     }
     X30tKept *k = t->kept;
+    // A static expression has the settings, and a run has the start.
+    size_t depth = 1;
+    if (tr && tr->settings) depth += tr->settings->transform_depth;
+    if (tr && tr->start && tr->start->transform_depth >= depth) depth = tr->start->transform_depth + 1;
+    if (depth > X30T_MAX_DEPTH)
+    {
+        x30t_fail(t, "XPDY0130", "the calls of fn:transform are nested too deep%s", "");
+        return NULL;
+    }
     const Xp3Value *opt[sizeof(x30t_options) / sizeof(x30t_options[0])];
     memset(opt, 0, sizeof(opt));
     if (!x30t_read_options(t, options, opt)) return NULL;
@@ -118872,6 +118901,7 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
     // The static parameters of the caller are not those of this stylesheet.
     k->settings.static_params = NULL;
     k->settings.num_static_params = 0;
+    k->settings.transform_depth = depth;
     if (X30T_OPT("static-params"))
     {
         Xslt30Param *ps = NULL;
@@ -118921,6 +118951,8 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
     s->arg_values = NULL;
     s->raw = !strcmp(format, "raw");
     s->assertions = false;
+    s->transform_depth = depth;
+    s->caller = c;
     const Xp3Value *v;
     if ((v = X30T_OPT("source-node")))
     {
@@ -119019,6 +119051,7 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
 }
 
 #undef X30T_OPT
+#undef X30T_MAX_DEPTH
 
 #endif // XML_XSLT30_TRANSFORM_MODULE
 

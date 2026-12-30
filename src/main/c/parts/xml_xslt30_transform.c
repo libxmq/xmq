@@ -17,6 +17,9 @@
    as long as the context of the call, since the results (nodes, and with delivery-format raw also
    functions) belong to the run. */
 
+// A stylesheet that transforms with itself ends here, every level is compiled and run in memory.
+#define X30T_MAX_DEPTH 100
+
 /** What a call of fn:transform keeps until the context of the call is freed. */
 typedef struct X30tKept
 {
@@ -389,6 +392,15 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
         return NULL;
     }
     X30tKept *k = t->kept;
+    // A static expression has the settings, and a run has the start.
+    size_t depth = 1;
+    if (tr && tr->settings) depth += tr->settings->transform_depth;
+    if (tr && tr->start && tr->start->transform_depth >= depth) depth = tr->start->transform_depth + 1;
+    if (depth > X30T_MAX_DEPTH)
+    {
+        x30t_fail(t, "XPDY0130", "the calls of fn:transform are nested too deep%s", "");
+        return NULL;
+    }
     const Xp3Value *opt[sizeof(x30t_options) / sizeof(x30t_options[0])];
     memset(opt, 0, sizeof(opt));
     if (!x30t_read_options(t, options, opt)) return NULL;
@@ -424,6 +436,7 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
     // The static parameters of the caller are not those of this stylesheet.
     k->settings.static_params = NULL;
     k->settings.num_static_params = 0;
+    k->settings.transform_depth = depth;
     if (X30T_OPT("static-params"))
     {
         Xslt30Param *ps = NULL;
@@ -473,6 +486,8 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
     s->arg_values = NULL;
     s->raw = !strcmp(format, "raw");
     s->assertions = false;
+    s->transform_depth = depth;
+    s->caller = c;
     const Xp3Value *v;
     if ((v = X30T_OPT("source-node")))
     {
@@ -571,5 +586,6 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
 }
 
 #undef X30T_OPT
+#undef X30T_MAX_DEPTH
 
 #endif // XML_XSLT30_TRANSFORM_MODULE

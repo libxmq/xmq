@@ -453,6 +453,8 @@ uint64_t xp3_value_hash(const Xp3Value *v);
 /** Limit the nesting by the stack that is used from here on to seven eighths of its size. The
     calls of host functions do it themselves, a host that nests in other ways too begins with it. */
 void xp3_ctx_limit_stack(Xp3Ctx *c);
+/** The same, but the stack that is used is that since the limit of the other context began. */
+void xp3_ctx_share_stack(Xp3Ctx *c, const Xp3Ctx *other);
 bool xp3_ctx_has_stack(const Xp3Ctx *c);
 /** Whether the host function being called was called through a function item, the context
     item is then the one where the item was made. */
