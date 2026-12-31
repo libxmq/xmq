@@ -349,6 +349,30 @@ async function test(kind, x)
         x.xmqFreeDoc(style);
     }
 
+    // A document as a parameter, the start with a template or a mode, and the codes of the errors.
+    {
+        const style = parse(x, `<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output omit-xml-declaration="yes"/><xsl:param name="d"/><xsl:template match="/" mode="m"><m/></xsl:template>
+  <xsl:template name="t"><r><xsl:value-of select="$d//i"/></r></xsl:template></xsl:stylesheet>`, x.XMQ_CONTENT_XML);
+        const other = parse(x, "<o><i>1</i></o>", x.XMQ_CONTENT_XML);
+        const xslt = x.xmqCompileXslt(style, { message_callback: () => {} }).xslt;
+        eq(kind + " xmqSetXsltParamDoc", x.xmqSetXsltParamDoc(xslt, "d", other), x.XMQ_OK);
+        for (const [t, m, expected] of [["t", null, "<r>1</r>"], [null, "m", "<m/>"]])
+        {
+            eq(kind + " xmqSetXsltStart", x.xmqSetXsltStart(xslt, t, m), x.XMQ_OK);
+            const tr = x.xmqTransform(xslt, p);
+            eq(kind + " start " + expected, new TextDecoder().decode(x.xmqSaveXsltResult(xslt, tr.doc, null)), expected);
+            x.xmqFreeDoc(tr.doc);
+        }
+        eq(kind + " no code", x.xmqXsltErrorCode(p), null);
+        x.xmqSetXsltStart(xslt, "nope", null);
+        eq(kind + " no template", x.xmqTransform(xslt, p).rc, x.XMQ_ERROR_XSLT_TRANSFORM);
+        eq(kind + " xmqXsltErrorCode", x.xmqXsltErrorCode(p), "XTDE0040");
+        x.xmqFreeXslt(xslt);
+        x.xmqFreeDoc(other);
+        x.xmqFreeDoc(style);
+    }
+
     // xslt 3.0: the packages of xsl:use-package, parsed from xmq and json, stay owned by the caller.
     {
         const style = parse(x, `<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:g="urn:g" exclude-result-prefixes="g">

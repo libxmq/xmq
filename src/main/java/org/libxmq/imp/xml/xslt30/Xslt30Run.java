@@ -424,7 +424,8 @@ final class Xslt30Run
             Param p = r.start.params.get(i);
             if (!nameOf(p.uri, p.local).equals(g.name)) continue;
             r.d.focus = null;
-            v = convert(r, p.value != null ? p.value : given(r, p.select, null), as, "value of the parameter", "XTTE0590");
+            Seq given = p.document != null ? documentParam(r, p.document) : p.value != null ? p.value : given(r, p.select, null);
+            v = convert(r, given, as, "value of the parameter", "XTTE0590");
         }
         if (v == null)
         {
@@ -1778,6 +1779,15 @@ final class Xslt30Run
         XmlNode copy = copyDocument(r, source);
         stripSource(r.s, r.s.top, copy, false);
         return copy;
+    }
+
+    /** The value of a parameter that is a document. */
+    // x30_document_param
+    private static Seq documentParam(Run r, XmlNode document)
+    {
+        Seq v = new Seq();
+        XPath31Host.addNode(v, source(r, document));
+        return v;
     }
 
     // The start //////////////////////////////////////////////////////////////////////////////

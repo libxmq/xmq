@@ -110,6 +110,18 @@ dynamic.xslq:1: error FOAR0001: division by zero' "$(run $OUTPUT/in.xml :transfo
 $PROG $OUTPUT/in.xml :transform $OUTPUT/dynamic.xslq :to-xml > /dev/null 2>&1
 check "dynamic exit code" 1 $?
 
+# A document as a parameter is read as xmq reads any input, and needs no permission.
+printf 'o { i = 1 i = 2 }' > "$OUTPUT/o'\".xmq"
+printf 'o {' > $OUTPUT/bad.xmq
+for v in 1.0 3.0
+do
+    printf 'xsl:stylesheet(version=%s %s){xsl:param(name=d) xsl:template(match=/){n{xsl:value-of(select="count($d//i)")}}}' $v "$X" > $OUTPUT/param.xslq
+    check "param document $v" '<n>2</n>' "$(run $OUTPUT/in.xml :transform $OUTPUT/param.xslq d@="$OUTPUT/o'\".xmq" :to-xml)"
+    GOT=$(run $OUTPUT/in.xml :transform $OUTPUT/param.xslq d@=$OUTPUT/bad.xmq :to-xml)
+    check "bad param document $v" "xmq: cannot read the file \"$OUTPUT/bad.xmq\" of the parameter d: $OUTPUT/bad.xmq:1:3: error: body is not closed" "${GOT%%
+*}"
+done
+
 # A map is not a tree, the result is its text.
 printf 'xsl:stylesheet(version=3.0 %s){xsl:output(method=json) xsl:template(match=/){xsl:sequence(select="map{%sa%s: array{//a!number()}}")}}' "$X" "'" "'" > $OUTPUT/json.xslq
 check json '{"a":[1,2]}' "$(run $OUTPUT/in.xml :transform $OUTPUT/json.xslq :to-text)"

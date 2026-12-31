@@ -1221,11 +1221,10 @@ static bool parse_param_option(XMQCliCommand *command, const char *arg, bool xpa
     return true;
 }
 
-/** Parse --docparam=NAME=FILE, made by the command line from NAME@=FILE. A stylesheet reads the
-    file with document() of its absolute path (relative to the current directory, not to the
-    stylesheet). An XPath 3.1 command reads it here, as xmq reads any input (xml, xmq, json...),
-    and doc('xmq-param:NAME') returns it. */
-static bool parse_doc_param(XMQCliCommand *command, const char *arg, bool xpath31)
+/** Parse --docparam=NAME=FILE, made by the command line from NAME@=FILE, relative to the current
+    directory. The file is read here, as xmq reads any input (xml, xmq, json...). The value
+    doc('xmq-param:NAME') stands for it, which also returns it in an XPath 3.1 command. */
+static bool parse_doc_param(XMQCliCommand *command, const char *arg)
 {
     const char *s = arg + 11;
     const char *p = strchr(s, '=');
@@ -1234,48 +1233,29 @@ static bool parse_doc_param(XMQCliCommand *command, const char *arg, bool xpath3
     if (!command->xslt_params) command->xslt_params = hashmap_create(64);
     char *key = strndup(s, p - s);
     char *val = NULL;
-    if (xpath31)
+    XMQDoc *doq = NULL;
+    if (xmqNewDoc(&doq) != XMQ_OK)
     {
-        XMQDoc *doq = NULL;
-        if (xmqNewDoc(&doq) != XMQ_OK)
-        {
-            free(key);
-            return false;
-        }
-        if (xmqParseFileWithType(doq, file, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) != XMQ_OK)
-        {
-            // The errors of the xml parser are already printed.
-            const char *why = xmqDocError(doq);
-            fprintf(stderr, "xmq: cannot read the file \"%s\" of the parameter %s%s%s\n", file, key, why ? ": " : "", why ? why : "");
-            exit(1);
-        }
-        size_t k = command->num_param_docs++;
-        command->param_docs = (XMQDoc**)realloc(command->param_docs, command->num_param_docs * sizeof(XMQDoc*));
-        command->param_doc_uris = (char**)realloc(command->param_doc_uris, command->num_param_docs * sizeof(char*));
-        command->param_docs[k] = doq;
-        size_t len = strlen(key) + 16;
-        command->param_doc_uris[k] = (char*)malloc(len);
-        snprintf(command->param_doc_uris[k], len, "xmq-param:%s", key);
-        len = strlen(key) + 32;
-        val = (char*)malloc(len);
-        snprintf(val, len, "doc('xmq-param:%s')", key);
+        free(key);
+        return false;
     }
-    else
+    if (xmqParseFileWithType(doq, file, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) != XMQ_OK)
     {
-        char cwd[4096] = "";
-        bool absolute = file[0] == '/' || file[0] == '\\' || (file[0] && file[1] == ':');
-        if (!absolute && !getcwd(cwd, sizeof(cwd))) cwd[0] = 0;
-        char q = strchr(file, '\'') || strchr(cwd, '\'') ? '"' : '\'';
-        if ((strchr(file, '\'') || strchr(cwd, '\'')) && (strchr(file, '"') || strchr(cwd, '"')))
-        {
-            fprintf(stderr, "xmq: the file name of the parameter %s cannot contain both single and double quotes\n", key);
-            free(key);
-            return false;
-        }
-        size_t len = strlen(cwd) + strlen(file) + 16;
-        val = (char*)malloc(len);
-        snprintf(val, len, "document(%c%s%s%s%c)", q, cwd, cwd[0] ? "/" : "", file, q);
+        // The errors of the xml parser are already printed.
+        const char *why = xmqDocError(doq);
+        fprintf(stderr, "xmq: cannot read the file \"%s\" of the parameter %s%s%s\n", file, key, why ? ": " : "", why ? why : "");
+        exit(1);
     }
+    size_t k = command->num_param_docs++;
+    command->param_docs = (XMQDoc**)realloc(command->param_docs, command->num_param_docs * sizeof(XMQDoc*));
+    command->param_doc_uris = (char**)realloc(command->param_doc_uris, command->num_param_docs * sizeof(char*));
+    command->param_docs[k] = doq;
+    size_t len = strlen(key) + 16;
+    command->param_doc_uris[k] = (char*)malloc(len);
+    snprintf(command->param_doc_uris[k], len, "xmq-param:%s", key);
+    len = strlen(key) + 32;
+    val = (char*)malloc(len);
+    snprintf(val, len, "doc('xmq-param:%s')", key);
     void *old = hashmap_get(command->xslt_params, key);
     if (old) free(old);
     hashmap_put(command->xslt_params, key, val);
@@ -1564,7 +1544,7 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
     }
     if (is_xpath3_command(command->cmd) && !strncmp(arg, "--docparam=", 11))
     {
-        return parse_doc_param(command, arg, true);
+        return parse_doc_param(command, arg);
     }
 
     if (group == XMQ_CLI_CMD_GROUP_XPATH && !is_option)
@@ -1660,7 +1640,7 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
         }
         if (!strncmp(arg, "--docparam=", 11))
         {
-            return parse_doc_param(command, arg, false);
+            return parse_doc_param(command, arg);
         }
         if (!strncmp(arg, "--output-dir=", 13) && arg[13])
         {
@@ -3936,8 +3916,23 @@ bool cmd_transform(XMQCliCommand *command)
         void *val;
         while (hashmap_next_key_value(i, &key, &val))
         {
-            // The values are xpath expressions, --stringparam values are quoted already.
-            xmqSetXsltParam(command->xslt, key, (const char*)val, true);
+            // The values are xpath expressions, --stringparam values are quoted already, or stand for a
+            // document, see parse_doc_param.
+            XMQDoc *param_doc = NULL;
+            size_t len = strlen(key) + 32;
+            char *uri = (char*)malloc(len);
+            snprintf(uri, len, "doc('xmq-param:%s')", key);
+            for (size_t j = 0; j < command->num_param_docs && !strcmp(uri, (const char*)val); j++)
+            {
+                if (!strcmp(command->param_doc_uris[j] + 10, key)) param_doc = command->param_docs[j];
+            }
+            free(uri);
+            if (!param_doc) xmqSetXsltParam(command->xslt, key, (const char*)val, true);
+            else if (xmqSetXsltParamDoc(command->xslt, key, param_doc) != XMQ_OK)
+            {
+                fprintf(stderr, "xmq: out of memory\n");
+                exit(1);
+            }
             verbose_("xmq=", "param %s %s", key, val);
         }
         hashmap_free_iterator(i);
@@ -7942,6 +7937,12 @@ static int cli_named_param(const XMQCliCommandDef *def, const char *a, const cha
     {
         const char *file = p + 2;
         FILE *f = *file ? fopen(file, "rb") : NULL;
+        // A directory can be opened but not read.
+        if (f && fgetc(f) == EOF && ferror(f))
+        {
+            fclose(f);
+            f = NULL;
+        }
         if (!f)
         {
             fprintf(stderr, "xmq: no such file \"%s\" for the parameter %.*s\n", file, (int)n, a);

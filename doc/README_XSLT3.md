@@ -581,6 +581,5 @@ The engine is checked against the [W3C test suite](https://github.com/w3c/xslt30
 - There is no 1.0 compatibility mode in a 3.0 stylesheet.
 - Templates and functions can be nested 2500 levels deep. A last `xsl:call-template` is a loop without a limit.
 - Numbers and dates are written in English, and there are no language tailorings of the collations.
-- `NAME@=FILE` does not work with a 3.0 stylesheet yet, use `NAME:="doc('FILE')"` for an xml file.
 
 The known limitations are listed in [TODO.md](TODO.md), and `xmq :help transform` gives a summary.

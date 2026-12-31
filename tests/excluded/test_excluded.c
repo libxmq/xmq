@@ -137,6 +137,9 @@ int main()
     XMQDoc *result = NULL;
 #ifdef XMQ_NO_LIBXSLT
     check("xmqCompileXslt excluded", status == XMQ_ERROR_EXCLUDED_FROM_BUILD && xslt == NULL);
+    check("xmqSetXsltParamDoc excluded", xmqSetXsltParamDoc(NULL, "d", doc) == XMQ_ERROR_EXCLUDED_FROM_BUILD);
+    check("xmqSetXsltStart excluded", xmqSetXsltStart(NULL, "t", NULL) == XMQ_ERROR_EXCLUDED_FROM_BUILD);
+    check("xmqXsltErrorCode excluded", xmqXsltErrorCode(style) == NULL);
     check_excluded("xmqCompileXslt", style);
     status = xmqTransform(NULL, doc, &result);
     check("xmqTransform excluded", status == XMQ_ERROR_EXCLUDED_FROM_BUILD && result == NULL);

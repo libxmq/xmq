@@ -962,3 +962,8 @@ Stylesheets, XPath 3.1 expressions and schemas read and write no files without `
 
 `Query.select3` with `XPath3`, `Sequence`, `Item` and `Permissions`, and `BadXPathException.code()`. `:select3` of `xmqj` shares the code
 (`XPath31Query`). `tests/java/Select3Tests.java` has the cases of the C test. A document parsed from a file now knows its file.
+
+## 2026-12-31 More of XSLT in the C api
+
+`xmqSetXsltParamDoc`, `xmqSetXsltStart` and `xmqXsltErrorCode` (`tests/test_018_xslt_api.c`). `NAME@=FILE` of `:transform` uses the first one, in `xmqj`
+too: it works with a 3.0 stylesheet, and the file needs no permission.

@@ -11,6 +11,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -135,9 +136,11 @@ public final class Xslt30Command
         XmlNode document = result.value.n() == 1 ? XPath31Host.node(result.value, 0) : null;
         if (document != null && XmlDomApi.nodeKind(document) == XmlDomApi.DOCUMENT && !method.equals("json") && !method.equals("adaptive"))
         {
-            // The tree that the run made is taken, a copy of the source document.
+            // The tree that the run made is taken, a copy of a document of the caller.
             XmlDocument dom = XmlDomApi.nodeDom(document);
-            if (r.start.source != null && dom == XmlDomApi.nodeDom(r.start.source)) dom = copyResult(document);
+            boolean callers = r.start.source != null && dom == XmlDomApi.nodeDom(r.start.source);
+            for (Param p : r.start.params) callers |= p.document != null && dom == XmlDomApi.nodeDom(p.document);
+            if (callers) dom = copyResult(document);
             else Xslt30Tree.takeResult(dom);
             // The serialization parameters are not used by the commands, but they can be wrong.
             Xslt30Output.options(r, result);
@@ -155,22 +158,31 @@ public final class Xslt30Command
         return s.length() > 1 && s.charAt(1) == ':' && (s.charAt(0) | 32) >= 'a' && (s.charAt(0) | 32) <= 'z';
     }
 
+    /** The absolute file: uri of a path, which can be relative to the current directory. */
+    // xmq_xslt30_append_file_uri
+    private static String fileUri(String file)
+    {
+        String path = file;
+        if (!file.startsWith("/") && !isDrive(file)) path = System.getProperty("user.dir") + "/" + file;
+        if (java.io.File.separatorChar == '\\') path = path.replace('\\', '/');
+        return (path.startsWith("/") ? "file://" : "file:///") + XmlUri.escapeStr(path, "/:@!$&'()*+,;=-._~");
+    }
+
+    /** The absolute uri of the document of a parameter: that of its file, or the uri it has. */
+    // xmq_xslt30_param_uri
+    private static String paramUri(String base)
+    {
+        // A single letter is a drive.
+        return base.matches("(?s)[A-Za-z0-9+.-]{2,}:.*") ? base : fileUri(base);
+    }
+
     /** The output directory as a file: uri that ends with a slash, or the uri that was given. */
     // xmq_xslt30_output_uri
     private static String outputUri(String dir)
     {
         if (dir == null) dir = "";
-        String uri;
         int colon = dir.indexOf("://");
-        if (colon >= 0 && dir.indexOf('/') == colon + 1) uri = dir;
-        else
-        {
-            String path = dir;
-            if (!dir.startsWith("/") && !isDrive(dir)) path = System.getProperty("user.dir") + "/" + dir;
-            if (java.io.File.separatorChar == '\\') path = path.replace('\\', '/');
-            uri = (path.startsWith("/") ? "file://" : "file:///") + XmlUri.escapeStr(path, "/:@!$&'()*+,;=-._~");
-        }
-        uri += "/";
+        String uri = (colon >= 0 && dir.indexOf('/') == colon + 1 ? dir : fileUri(dir)) + "/";
         while (uri.length() > 1 && uri.endsWith("//")) uri = uri.substring(0, uri.length() - 1);
         // Without . and .. in the path.
         String clean = XmlUri.buildSafe("./", uri, null);
@@ -278,11 +290,13 @@ public final class Xslt30Command
      * Transform the document.
      * @param source The document, it is not changed. Its url is the base of its relative uris.
      * @param params The values of the stylesheet parameters, XPath expressions by their names: NAME or {URI}NAME.
+     * @param paramDocs The parameters that are documents, by their names. They are not changed, their
+     *                  urls are the names of their files, or null.
      * @param outputDir Where xsl:result-document writes its files, null for the current directory.
      * @return The principal result, or null after a message.
      */
     // xmq_transform_xslt30
-    public XmlDocument transform(XmlDocument source, Map<String, String> params, String outputDir)
+    public XmlDocument transform(XmlDocument source, Map<String, String> params, Map<String, XmlDocument> paramDocs, String outputDir)
     {
         Start start = new Start();
         start.source = source;
@@ -318,13 +332,21 @@ public final class Xslt30Command
         }
         for (Map.Entry<String, String> e : params.entrySet())
         {
-            Param p = new Param();
-            String name = e.getKey();
-            int close = name.startsWith("{") ? name.indexOf('}') : -1;
-            if (close > 1) p.uri = name.substring(1, close);
-            p.local = close >= 0 ? name.substring(close + 1) : name;
+            Param p = param(e.getKey());
             p.select = e.getValue();
             start.params.add(p);
+        }
+        // A document has the uri of its file during the transform.
+        Map<XmlDocument, String> urls = new IdentityHashMap<>();
+        for (Map.Entry<String, XmlDocument> e : paramDocs.entrySet())
+        {
+            XmlDocument d = e.getValue();
+            Param p = param(e.getKey());
+            p.document = d;
+            start.params.add(p);
+            if (d == source || d.url() == null || urls.containsKey(d)) continue;
+            urls.put(d, d.url());
+            d.setUrl(paramUri(d.url()));
         }
         start.baseOutputUri = outputUri(outputDir);
         try
@@ -338,5 +360,20 @@ public final class Xslt30Command
             error(e);
             return null;
         }
+        finally
+        {
+            for (Map.Entry<XmlDocument, String> e : urls.entrySet()) e.getKey().setUrl(e.getValue());
+        }
+    }
+
+    /** A parameter with the name, NAME or {URI}NAME. */
+    // xmq_xslt30_name
+    private static Param param(String name)
+    {
+        Param p = new Param();
+        int close = name.startsWith("{") ? name.indexOf('}') : -1;
+        if (close > 1) p.uri = name.substring(1, close);
+        p.local = close >= 0 ? name.substring(close + 1) : name;
+        return p;
     }
 }

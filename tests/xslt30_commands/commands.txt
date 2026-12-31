@@ -43,6 +43,21 @@ in.xml :transform inc.xsl :to-xml
 in.xml :transform nope.xsl :to-xml
 in.xml :transform base.xsl :validate nope.xsd
 in.xml :transform base.xsl
+# A document as a parameter, with both versions.
+in.xml :transform param.xsl d@=in.xmq :to-xml
+in.xml :transform param.xsl d@=packages/../in.xml :to-xml
+in.xml :transform param.xsl d@=in.xmq d=x :to-xml
+in.xml :transform param.xsl d=x d@=in.xmq :to-xml
+in.xml :transform param.xsl d@=packages :to-xml
+in.xml :transform param.xsl d:="doc('xmq-param:d')" :to-xml
+in.xml :transform param.xsl unused@=in.xmq :to-xml
+in.xml :transform param1.xsl d@=in.xmq :to-xml
+in.xml :transform param1.xsl d@=packages/../in.xml :to-xml
+in.xml :transform param1.xsl d@=in.xmq d=x :to-xml
+in.xml :transform param1.xsl x=1 d@=in.xmq y=2 :to-xml
+in.xml :transform param1.xsl d@=nope.xml :to-xml
+:parse in.xml --as=k :transform param1.xsl d@=in.xmq :to-xml
+:parse in.xml --as=k :transform param.xsl d@=in.xmq :to-xml
 # Packages.
 in.xml :transform --package=greet.xsl use.xslq :to-xml
 in.xml :transform use.xslq --package=packages :to-xml

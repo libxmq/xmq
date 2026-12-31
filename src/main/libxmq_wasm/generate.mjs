@@ -81,7 +81,7 @@ const FREE_FUNCTIONS = new Set(Object.values(OWNED));
 const RESULT_USES_ARGS = new Set(["xmqNewParseState", "xmqSelect", "xmqSelectRel", "xmqNewQuery", "xmqSelect3", "xmqSelect3Rel"]);
 
 // The first handle uses the second one until it is freed: the C function keeps the pointer.
-const ARG_USES_ARG = { xmqSetXPath3ParamDoc: ["xp", "doc"] };
+const ARG_USES_ARG = { xmqSetXPath3ParamDoc: ["xp", "doc"], xmqSetXsltParamDoc: ["xslt", "doc"] };
 
 // A const char * that C keeps (it does not copy the string): the string is kept in C memory
 // until it is replaced, or the handle of the first argument is freed, or forever for a global.

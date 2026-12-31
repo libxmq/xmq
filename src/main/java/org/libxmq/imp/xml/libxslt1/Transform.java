@@ -5405,6 +5405,13 @@ public final class Transform
      * @param style The stylesheet.
      * @return The copy or null.
      */
+    /** A copy of a document. */
+    // xml_libxslt1_copy_doc
+    public static XmlDocument copyDoc(XmlDocument doc)
+    {
+        return xsltCopyDoc(doc);
+    }
+
     public static XmlDocument copyStylesheetDoc(Stylesheet style)
     {
         return (style != null && style.doc != null) ? xsltCopyDoc(style.doc) : null;

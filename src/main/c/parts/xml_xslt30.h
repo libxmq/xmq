@@ -700,6 +700,9 @@ typedef struct Xslt30Param
     const char *select;
     /** The value, in place of select when it is not NULL (fn:transform). */
     const Xp3Value *value;
+    /** A document as the value, in place of select and value when it is not NULL. It is not changed,
+        the stylesheet sees a copy when it strips whitespace. Only for the parameters of the stylesheet. */
+    XMQNode *document;
     bool tunnel;
 } Xslt30Param;
 

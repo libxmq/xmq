@@ -129,6 +129,27 @@ xmqFreeXPath3(xp);
 - The nodes that an expression makes belong to the sequence, the others to the document. `xmqSequenceToDoc` copies the items into a new document.
 - Files and environment variables need `xmqSetXPath3Permissions`, see Permissions.
 
+## XSLT
+
+`xmqCompileXslt` and `xmqTransform` run stylesheets of XSLT 1.0 and 3.0, the version attribute of the stylesheet decides.
+
+```c
+XMQXslt *xslt = NULL;
+XMQDoc *result = NULL;
+XMQStatus rc = xmqCompileXslt(stylesheet, NULL, &xslt);
+if (rc != XMQ_OK) fprintf(stderr, "cannot compile, code %s\n", xmqXsltErrorCode(stylesheet) ? xmqXsltErrorCode(stylesheet) : "none");
+if (rc == XMQ_OK) rc = xmqSetXsltParamDoc(xslt, "menu", menu);
+if (rc == XMQ_OK) rc = xmqSetXsltStart(xslt, "page", NULL);
+if (rc == XMQ_OK) rc = xmqTransform(xslt, doc, &result);
+xmqFreeDoc(result);
+xmqFreeXslt(xslt);
+```
+
+- A parameter is a string or an XPath expression (`xmqSetXsltParam`) or a document (`xmqSetXsltParamDoc`), which must live as long as the transforms.
+- `xmqSetXsltStart` starts with a named template or a mode, only for 3.0.
+- The messages are printed on stderr, or given to the callback in `XMQXsltSettings`, and are also in `xmqDocError` of the stylesheet or of the document that is
+  transformed. `xmqXsltErrorCode` of the same document is the code of the error, only for 3.0.
+
 ## Example
 
 ```c

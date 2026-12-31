@@ -458,12 +458,11 @@ xmq --ixml-fail-silent --ixml=g.ixml -i x; echo $?     # 0
 xmqj --ixml-fail-silent --ixml=g.ixml -i x; echo $?    # 1, as without the option
 ```
 
-## A public api for transforms in Java, and additions to that in C
+## A public api for transforms in Java
 
 Java can only transform with the command `:transform`, C has `xmqCompileXslt` and `xmqTransform` for XSLT 1.0 and 3.0. Add a public class `Xslt`
-with the same functions, for both versions (D167): settings with a loader, messages, results and packages, parameters, the output directory, `transform` and
-`save`. In C add `xmqSetXsltParamDoc` (a document as a parameter, which also `NAME@=FILE` needs with a 3.0 stylesheet), `xmqSetXsltStart` (the
-initial template or mode, only 3.0) and `xmqXsltErrorCode`.
+with the same functions, for both versions (D167): settings with a loader, messages, results and packages, parameters (also documents), the initial
+template or mode, the output directory, `transform` and `save`, and an exception with the code of the error.
 
 ## Keep the types of an XPath 3.1 result in the DOM
 
@@ -730,9 +729,9 @@ W3C suite are in `tests/xslt30/known_failures.txt`.
 - Streaming (`streamable="yes"`) works on a document in memory. `xsl:fork` runs its parts one after the other.
 - `xsl:merge-key` and `xsl:sort` do not know the order of a language (`lang="sv"`), only that of the collation.
 - The nodes of temporary trees are freed when the transform ends, not before.
-- A parameter `NAME@=FILE` is the expression `document('FILE')`, which only XSLT 1.0 has in a parameter. In `xmq` and
-  `xmqj`, with a 3.0 stylesheet `t.xslq` that uses `$d`: `xmq in.xml :transform t.xslq d@=in.xml` is the error XPST0017
-  "there is no function fn:document". `doc('FILE')` would not read a file in xmq or json, which `document()` does.
+- A source document given with a relative file name gets its base uri from the directory of the stylesheet, not from the current directory:
+  `xmq in.xml :transform sub/t.xslq` where `sub/t.xslq` prints `base-uri(/)` gives `file:///.../sub/in.xml` (also in `xmqj` and the C api), and
+  `document('x.xml', /)` looks for `sub/x.xml`. A parameter `NAME@=FILE` has the right uri (`xmq_xslt30_param_uri`).
 - Deep recursion stops at 2500 calls, but `xmq` can stop before that at its stack of 8 MB, where `xmqj` goes on. The code is XPDY0130 in
   both, the message is not the same. `f:s(2400)` with `if ($i le 0) then 0 else 1 + f:s($i - 1)` is 2400 in `xmqj` and
   "the evaluation nests too deeply" in `xmq`, with `ulimit -s 32768` it is 2400 there too.

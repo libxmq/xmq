@@ -5322,6 +5322,11 @@ static XmlDom *xslt_copy_doc(XmlDom *src)
     return doc;
 }
 
+XmlDom *xml_libxslt1_copy_doc(XmlDom *doc)
+{
+    return xslt_copy_doc(doc);
+}
+
 XmlDom *xml_libxslt1_copy_stylesheet_doc(const XmlLibxslt1Stylesheet *style)
 {
     return (style && style->doc) ? xslt_copy_doc(style->doc) : NULL;

@@ -88,7 +88,9 @@ final class Cli
         /** What xslt can read and write. */
         FilePermissions xslt_permissions;
         final java.util.LinkedHashMap<String, String> xslt_params = new java.util.LinkedHashMap<>();
-        // The documents of the parameters NAME@=FILE of the XPath 3.1 commands, by their uri xmq-param:NAME.
+        // The document of each parameter of xslt during the transform, null for the others.
+        final List<XmlDocument> xslt_param_docs = new ArrayList<>();
+        // The documents of the parameters NAME@=FILE, by their uri xmq-param:NAME.
         final java.util.LinkedHashMap<String, XmlDocument> param_docs = new java.util.LinkedHashMap<>();
         String shell; // for-each3 --shell=COMMAND
         // Where xsl:result-document writes its files, which only XSLT 3.0 has.
@@ -624,20 +626,7 @@ final class Cli
         }
         if (c.name.equals("transform") && name.equals("docparam") && value != null)
         {
-            // NAME@=FILE: the stylesheet reads the file with document() of its absolute path,
-            // relative to the current directory and not to the stylesheet.
-            int eq = value.indexOf('=');
-            String key = value.substring(0, eq);
-            String file = value.substring(eq + 1);
-            boolean absolute = file.startsWith("/") || file.startsWith("\\") || (file.length() > 1 && file.charAt(1) == ':');
-            String path = absolute ? file : System.getProperty("user.dir") + "/" + file;
-            boolean sq = path.indexOf('\'') >= 0, dq = path.indexOf('"') >= 0;
-            if (sq && dq)
-            {
-                throw fail("xmq: the file name of the parameter " + key + " cannot contain both single and double quotes");
-            }
-            char q = sq ? '"' : '\'';
-            c.xslt_params.put(key, "document(" + q + path + q + ")");
+            docParam(c, value);
             return;
         }
         if (c.name.equals("transform") && name.equals("output-dir") && value != null && !value.isEmpty())
@@ -1642,7 +1631,7 @@ final class Cli
         }
         c.xslt_permissions = permissions.copy();
         c.xslt_permissions.addNamed(src.url());
-        c.xslt = compileXslt1(src, named, c.xslt_permissions);
+        c.xslt = compileXslt1(src, named, c.xslt_param_docs, c.xslt_permissions);
         if (c.xslt == null) return false;
         if (!packages.isEmpty()) throw fail("xmq: --package needs a stylesheet of version 2.0 or later");
         return true;
@@ -1656,7 +1645,7 @@ final class Cli
     }
 
     /** Like xmqCompileXslt(stylesheet, settings) in the C version for the version 1.0. */
-    static org.libxmq.imp.xml.libxslt1.Stylesheet compileXslt1(XmlDocument src, java.util.function.Function<String, XmlDocument> named, FilePermissions permissions)
+    static org.libxmq.imp.xml.libxslt1.Stylesheet compileXslt1(XmlDocument src, java.util.function.Function<String, XmlDocument> named, List<XmlDocument> param_docs, FilePermissions permissions)
     {
         // A copy of the stylesheet, the compiler changes it.
         XmlDocument dom = new XmlDocument();
@@ -1675,7 +1664,15 @@ final class Cli
         org.libxmq.imp.xml.libxslt1.Stylesheet[] style = new org.libxmq.imp.xml.libxslt1.Stylesheet[1];
         org.libxmq.imp.xml.libxslt1.Settings settings = new org.libxmq.imp.xml.libxslt1.Settings();
         settings.message_callback = m -> System.err.print(m);
-        settings.loader = (uri, type) -> loadUri(named, style[0], permissions, uri, type);
+        settings.loader = (uri, type) ->
+        {
+            // The document of a parameter, see transform. The transform can change what it loads.
+            boolean param = type == org.libxmq.imp.xml.libxslt1.Settings.LOAD_DOCUMENT && style[0] != null && uri != null && uri.matches("xmq-param:[0-9]{1,9}");
+            if (!param) return loadUri(named, style[0], permissions, uri, type);
+            int i = Integer.parseInt(uri.substring(10));
+            XmlDocument d = param_docs != null && i < param_docs.size() ? param_docs.get(i) : null;
+            return d != null ? org.libxmq.imp.xml.libxslt1.Transform.copyDoc(d) : null;
+        };
         // xmq_xslt_may_write
         settings.may_write = file ->
         {
@@ -1735,12 +1732,21 @@ final class Cli
     XmlDocument transform(XmlDocument doc, Command c, String source) throws Exit
     {
         if (c.xslt == null && c.xslt30 == null && (c.xslt_src != null || c.xslt_ref != null)) compileLater(c);
+        // The parameters that are documents, see docParam.
+        java.util.Map<String, XmlDocument> param_docs = new java.util.LinkedHashMap<>();
+        for (var e : c.xslt_params.entrySet())
+        {
+            XmlDocument d = c.param_docs.get("xmq-param:" + e.getKey());
+            if (d != null && e.getValue().equals(docParamValue(e.getKey()))) param_docs.put(e.getKey(), d);
+        }
         if (c.xslt30 != null)
         {
             // The base of the uris in the document is its name, which can be a file name.
             String old_url = doc.url();
             doc.setUrl("-".equals(source) ? null : source);
-            XmlDocument out = c.xslt30.transform(doc, c.xslt_params, c.output_dir);
+            java.util.Map<String, String> xpaths = new java.util.LinkedHashMap<>(c.xslt_params);
+            xpaths.keySet().removeAll(param_docs.keySet());
+            XmlDocument out = c.xslt30.transform(doc, xpaths, param_docs, c.output_dir);
             doc.setUrl(old_url);
             if (out == null) throw new Exit(1);
             XsltSupport.replaceTransformMarkers(out, source);
@@ -1749,10 +1755,14 @@ final class Cli
         if (c.output_dir != null) throw fail("xmq: --output-dir needs a stylesheet of version 2.0 or later");
         String[] params = new String[2 * c.xslt_params.size()];
         int k = 0;
+        c.xslt_param_docs.clear();
         for (var e : c.xslt_params.entrySet())
         {
+            // XSLT 1.0 only has parameters that are expressions, the loader gives it the document.
             params[k++] = e.getKey();
-            params[k++] = e.getValue();
+            params[k] = param_docs.containsKey(e.getKey()) ? "document('xmq-param:" + k / 2 + "')" : e.getValue();
+            c.xslt_param_docs.add(param_docs.get(e.getKey()));
+            k++;
         }
         // Documents parsed by xmq have no url in the C version, relative uris in document()
         // are resolved against the current directory.
@@ -1935,8 +1945,43 @@ final class Cli
         return name.equals("select3") || name.equals("delete3") || name.equals("replace3") || name.equals("for-each3");
     }
 
+    /** NAME@=FILE, as NAME=FILE: the file is read here, as xmq reads any input. The value doc('xmq-param:NAME')
+        stands for it, which also returns it in an XPath 3.1 command (parse_doc_param in xmq-cli.c). */
+    static XmlDocument docParam(Command c, String value) throws Exit
+    {
+        int eq = value.indexOf('=');
+        String key = value.substring(0, eq);
+        String file = value.substring(eq + 1);
+        String error;
+        XmlDocument d = null;
+        try
+        {
+            byte[] b = Files.readAllBytes(Path.of(file));
+            d = Main.load(new String(b, StandardCharsets.UTF_8), b, file, true, false, null, null);
+            error = "";
+        }
+        catch (IOException e)
+        {
+            error = "xmq: " + file + ": No such file or directory\n";
+        }
+        catch (ParseException e)
+        {
+            error = tokenizeError(e).stripTrailing() + "\n";
+        }
+        if (d == null) throw fail("xmq: cannot read the file \"" + file + "\" of the parameter " + key + (error.isEmpty() ? "" : ": " + error));
+        d.setUrl(file);
+        c.param_docs.put("xmq-param:" + key, d);
+        c.xslt_params.put(key, docParamValue(key));
+        return d;
+    }
+
+    static String docParamValue(String key)
+    {
+        return "doc('xmq-param:" + key + "')";
+    }
+
     /** The parameters NAME=VALUE, NAME:=VALUE and NAME@=FILE and the options of an XPath 3.1 command
-        (parse_param_option and parse_doc_param in xmq-cli.c). */
+        (parse_param_option in xmq-cli.c). */
     static boolean xpath3Option(Command c, String name, String value) throws Exit
     {
         int eq = value.indexOf('=');
@@ -1946,29 +1991,10 @@ final class Cli
         case "param" -> c.xslt_params.put(key, value.substring(eq + 1));
         // A string literal, a ' in it is doubled.
         case "stringparam" -> c.xslt_params.put(key, "'" + value.substring(eq + 1).replace("'", "''") + "'");
-        case "docparam" -> {
-            // The file is read here, as xmq reads any input, and doc('xmq-param:NAME') returns it.
-            String file = value.substring(eq + 1);
-            String error;
-            XmlDocument d = null;
-            try
-            {
-                byte[] b = Files.readAllBytes(Path.of(file));
-                d = Main.load(new String(b, StandardCharsets.UTF_8), b, file, true, false, null, null);
-                error = "";
-            }
-            catch (IOException e)
-            {
-                error = "xmq: " + file + ": No such file or directory\n";
-            }
-            catch (ParseException e)
-            {
-                error = tokenizeError(e).stripTrailing() + "\n";
-            }
-            if (d == null) throw fail("xmq: cannot read the file \"" + file + "\" of the parameter " + key + (error.isEmpty() ? "" : ": " + error));
-            d.setUrl(null);
-            c.param_docs.put("xmq-param:" + key, d);
-            c.xslt_params.put(key, "doc('xmq-param:" + key + "')");
+        case "docparam" ->
+        {
+            // Its base uri is not that of the file.
+            docParam(c, value).setUrl(null);
         }
         case "shell" -> c.shell = value;
         default -> { return false; }

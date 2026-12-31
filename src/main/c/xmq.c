@@ -8901,7 +8901,11 @@ struct XMQXslt
     XMQXsltSettings settings;
     MemBuffer *messages;      // The messages of the current compilation or transformation.
     char **params;            // name, xpath value pairs, NULL terminated.
+    XMQDoc **param_docs;      // The document of each parameter, NULL when its value is an xpath.
     size_t num_params;
+    char *start_template;     // The initial template or mode (XSLT 3.0), local or {uri}local. At most
+    char *start_mode;         // one of them is set.
+    char error_code[16];      // Of the current compilation or transformation (XSLT 3.0), "" when there is none.
     char *output_dir;         // Of xsl:result-document, NULL for the current directory.
     XMQPermissions *permissions; // A copy of those in the settings, never NULL.
 };
@@ -8921,6 +8925,15 @@ static XmlDom *xmq_xslt_loader(void *user_data, const char *uri, XmlLibxslt1Load
     XMQDoc *doq = NULL;
     // document('') of a stylesheet without url: the stylesheet itself.
     if (type == XML_LIBXSLT1_LOAD_DOCUMENT && (!uri || !*uri) && x->style) return xml_libxslt1_copy_stylesheet_doc(x->style);
+    // The document of a parameter in XSLT 1.0, see xmqSetXsltParamDoc. The transform owns what it loads.
+    if (type == XML_LIBXSLT1_LOAD_DOCUMENT && x->style && uri && !strncmp(uri, "xmq-param:", 10))
+    {
+        size_t i = (size_t)strtoul(uri + 10, NULL, 10);
+        XMQDoc *p = i < x->num_params ? x->param_docs[i] : NULL;
+        XmlDom *copy = p && xmq_get_dom(p) ? xml_libxslt1_copy_doc(xmq_get_dom(p)) : NULL;
+        if (copy) xml_dom_set_url(copy, xmq_doc_base_url(p, xmq_get_dom(p)));
+        return copy;
+    }
     bool uses_loader = x->settings.loader && xmq_permissions_uses_loader(x->permissions, uri);
     if (uses_loader)
     {
@@ -8984,6 +8997,7 @@ static bool xmq_xslt_may_write(void *user_data, const char *file)
 /** Free the messages, or keep them as the error of the document when it failed. */
 static void xmq_xslt_end_messages(XMQXslt *x, XMQDoc *failed)
 {
+    if (failed) strcpy(failed->xslt_error_code_, x->error_code);
     if (failed) xmq_set_doc_error(failed, x->messages);
     else free_membuffer_and_free_content(x->messages);
     x->messages = NULL;
@@ -9024,6 +9038,7 @@ static bool xmq_xslt_is_later(XmlDom *dom)
 static void xmq_xslt30_error(XMQXslt *x, const Xslt30Error *e)
 {
     char where[600] = "", text[1400];
+    snprintf(x->error_code, sizeof(x->error_code), "%s", e->not_implemented ? "" : e->code);
     if (e->uri[0] && e->line) snprintf(where, sizeof(where), "%s:%d: ", e->uri, e->line);
     else if (e->uri[0]) snprintf(where, sizeof(where), "%s: ", e->uri);
     if (e->not_implemented) snprintf(text, sizeof(text), "%snot implemented: %s\n", where, e->message);
@@ -9174,6 +9189,42 @@ static XMQDoc *xmq_xslt30_result_doc(Xslt30Run *r, const Xslt30Result *result, X
     return rd;
 }
 
+/** Append the absolute file: uri of a path, which can be relative to the current directory. */
+static void xmq_xslt30_append_file_uri(MemBuffer *mb, const char *file)
+{
+    MemBuffer *path = new_membuffer();
+    char cwd[4096];
+    if (*file != '/' && !(isalpha((unsigned char)*file) && file[1] == ':') && getcwd(cwd, sizeof(cwd)))
+    {
+        membuffer_append(path, cwd);
+        membuffer_append(path, "/");
+    }
+    membuffer_append(path, file);
+    membuffer_append_null(path);
+    char *p = free_membuffer_but_return_trimmed_content(path);
+#ifdef PLATFORM_WINAPI
+    for (char *q = p; *q; q++) if (*q == '\\') *q = '/';
+#endif
+    char *escaped = xml_uri_escape_str(p, "/:@!$&'()*+,;=-._~");
+    membuffer_append(mb, *p == '/' ? "file://" : "file:///");
+    membuffer_append(mb, escaped ? escaped : "");
+    free(escaped);
+    free(p);
+}
+
+/** The absolute uri of the document of a parameter: that of its file, or the uri it has. */
+static char *xmq_xslt30_param_uri(const char *base)
+{
+    size_t n = 0;
+    while (isalnum((unsigned char)base[n]) || base[n] == '+' || base[n] == '-' || base[n] == '.') n++;
+    // A single letter is a drive.
+    if (n > 1 && base[n] == ':') return strdup(base);
+    MemBuffer *mb = new_membuffer();
+    xmq_xslt30_append_file_uri(mb, base);
+    membuffer_append_null(mb);
+    return free_membuffer_but_return_trimmed_content(mb);
+}
+
 /** The output directory as a file: uri that ends with a slash, or the uri that was given. */
 static char *xmq_xslt30_output_uri(const char *dir)
 {
@@ -9181,27 +9232,7 @@ static char *xmq_xslt30_output_uri(const char *dir)
     if (!dir) dir = "";
     const char *colon = strstr(dir, "://");
     if (colon && strcspn(dir, "/") == (size_t)(colon + 1 - dir)) membuffer_append(mb, dir);
-    else
-    {
-        MemBuffer *path = new_membuffer();
-        char cwd[4096];
-        if (*dir != '/' && !(isalpha((unsigned char)*dir) && dir[1] == ':') && getcwd(cwd, sizeof(cwd)))
-        {
-            membuffer_append(path, cwd);
-            membuffer_append(path, "/");
-        }
-        membuffer_append(path, dir);
-        membuffer_append_null(path);
-        char *p = free_membuffer_but_return_trimmed_content(path);
-#ifdef PLATFORM_WINAPI
-        for (char *q = p; *q; q++) if (*q == '\\') *q = '/';
-#endif
-        char *escaped = xml_uri_escape_str(p, "/:@!$&'()*+,;=-._~");
-        membuffer_append(mb, *p == '/' ? "file://" : "file:///");
-        membuffer_append(mb, escaped ? escaped : "");
-        free(escaped);
-        free(p);
-    }
+    else xmq_xslt30_append_file_uri(mb, dir);
     membuffer_append(mb, "/");
     membuffer_append_null(mb);
     char *uri = free_membuffer_but_return_trimmed_content(mb);
@@ -9334,6 +9365,15 @@ static bool xmq_xslt30_store(XMQXslt *x, Xslt30Run *r, const Xslt30Result *first
     return ok;
 }
 
+/** Split local or {uri}local. Returns the local name, the uri is to be freed by the caller and NULL
+    for no namespace. */
+static const char *xmq_xslt30_name(const char *name, char **uri)
+{
+    const char *close = *name == '{' ? strchr(name, '}') : NULL;
+    *uri = close && close > name + 1 ? strndup(name + 1, (size_t)(close - name - 1)) : NULL;
+    return close ? close + 1 : name;
+}
+
 static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
 {
     Xslt30Start start;
@@ -9358,17 +9398,29 @@ static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
     start.compile = &compile;
     Xslt30Param *params = (Xslt30Param*)calloc(x->num_params + 1, sizeof(Xslt30Param));
     char **uris = (char**)calloc(x->num_params + 1, sizeof(char*));
-    for (size_t i = 0; params && uris && i < x->num_params; i++)
+    bool *has_url = (bool*)calloc(x->num_params + 1, sizeof(bool));
+    for (size_t i = 0; params && uris && has_url && i < x->num_params; i++)
     {
-        const char *name = x->params[2 * i];
-        const char *close = *name == '{' ? strchr(name, '}') : NULL;
-        if (close && close > name + 1) uris[i] = strndup(name + 1, (size_t)(close - name - 1));
+        params[i].local = xmq_xslt30_name(x->params[2 * i], &uris[i]);
         params[i].uri = uris[i];
-        params[i].local = close ? close + 1 : name;
         params[i].select = x->params[2 * i + 1];
         start.num_params++;
+        XmlDom *d = x->param_docs[i] ? xmq_get_dom(x->param_docs[i]) : NULL;
+        if (!d) continue;
+        params[i].document = xml_dom_document(d);
+        // Like the source it has the uri of its file during the transform.
+        const char *name = d == source || xml_dom_url(d) ? NULL : xmq_doc_base_url(x->param_docs[i], d);
+        char *url = name ? xmq_xslt30_param_uri(name) : NULL;
+        if (url) xml_dom_set_url(d, url);
+        has_url[i] = url != NULL;
+        free(url);
     }
     start.params = params;
+    char *start_uri = NULL;
+    if (x->start_template) start.template_name = xmq_xslt30_name(x->start_template, &start_uri);
+    if (x->start_mode) start.mode = xmq_xslt30_name(x->start_mode, &start_uri);
+    if (x->start_template) start.template_uri = start_uri;
+    else start.mode_uri = start_uri;
     // The documents of the source have a base url, which can be a file name.
     const char *base = xmq_doc_base_url(doc, source);
     xmq_permissions_set_source(x->permissions, base);
@@ -9399,6 +9451,9 @@ static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
     xml_dom_set_url(source, old_url);
     free(old_url);
     for (size_t i = 0; uris && i < x->num_params; i++) free(uris[i]);
+    for (size_t i = 0; has_url && i < x->num_params; i++) if (has_url[i]) xml_dom_set_url(xmq_get_dom(x->param_docs[i]), NULL);
+    free(has_url);
+    free(start_uri);
     free(uris);
     free(params);
     xmq_xslt_end_messages(x, res ? NULL : doc);
@@ -9441,6 +9496,7 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
     *xslt = NULL;
     XmlDom *src = stylesheet ? xmq_get_dom(stylesheet) : NULL;
     if (!src) return XMQ_ERROR_XSLT_COMPILE;
+    stylesheet->xslt_error_code_[0] = 0;
     XMQXslt *x = (XMQXslt*)calloc(1, sizeof(XMQXslt));
     if (!x) return XMQ_ERROR_OOM;
     if (settings) x->settings = *settings;
@@ -9514,6 +9570,47 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
     return XMQ_OK;
 }
 
+/** Set the parameter to the xpath, which is taken over, or to the document. An earlier value is replaced. */
+static XMQStatus xmq_set_xslt_param(XMQXslt *xslt, const char *name, char *xpath, XMQDoc *doc)
+{
+    if (!xpath && !doc) return XMQ_ERROR_OOM;
+    size_t i = 0;
+    while (i < xslt->num_params && strcmp(xslt->params[2 * i], name)) i++;
+    if (i == xslt->num_params)
+    {
+        char **params = (char**)realloc(xslt->params, (2 * i + 3) * sizeof(char*));
+        if (params) xslt->params = params;
+        XMQDoc **docs = (XMQDoc**)realloc(xslt->param_docs, (i + 1) * sizeof(XMQDoc*));
+        if (docs) xslt->param_docs = docs;
+        char *n = params && docs ? strdup(name) : NULL;
+        if (!n)
+        {
+            free(xpath);
+            return XMQ_ERROR_OOM;
+        }
+        params[2 * i] = n;
+        params[2 * i + 1] = params[2 * i + 2] = NULL;
+        docs[i] = NULL;
+    }
+    if (doc)
+    {
+        // XSLT 1.0 only has parameters that are expressions, the loader gives it the document.
+        xpath = (char*)malloc(48);
+        if (xpath) snprintf(xpath, 48, "document('xmq-param:%zu')", i);
+        else if (i == xslt->num_params) free(xslt->params[2 * i]);
+        if (!xpath)
+        {
+            if (i == xslt->num_params) xslt->params[2 * i] = NULL;
+            return XMQ_ERROR_OOM;
+        }
+    }
+    if (i == xslt->num_params) xslt->num_params++;
+    free(xslt->params[2 * i + 1]);
+    xslt->params[2 * i + 1] = xpath;
+    xslt->param_docs[i] = doc;
+    return XMQ_OK;
+}
+
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath)
 {
     if (!xslt || !name || !value) return;
@@ -9551,21 +9648,31 @@ void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is
             v = free_membuffer_but_return_trimmed_content(mb);
         }
     }
-    // Replace an earlier value of the same parameter.
-    for (size_t i = 0; i < xslt->num_params; i++)
-    {
-        if (!strcmp(xslt->params[2 * i], name))
-        {
-            free(xslt->params[2 * i + 1]);
-            xslt->params[2 * i + 1] = v;
-            return;
-        }
-    }
-    xslt->params = (char**)realloc(xslt->params, (2 * xslt->num_params + 3) * sizeof(char*));
-    xslt->params[2 * xslt->num_params] = strdup(name);
-    xslt->params[2 * xslt->num_params + 1] = v;
-    xslt->num_params++;
-    xslt->params[2 * xslt->num_params] = NULL;
+    xmq_set_xslt_param(xslt, name, v, NULL);
+}
+
+XMQStatus xmqSetXsltParamDoc(XMQXslt *xslt, const char *name, XMQDoc *doc)
+{
+    if (!xslt || !name || !*name || !doc) return XMQ_ERROR_BAD_VALUE;
+    return xmq_set_xslt_param(xslt, name, NULL, doc);
+}
+
+XMQStatus xmqSetXsltStart(XMQXslt *xslt, const char *template_name, const char *mode)
+{
+    if (!xslt || xslt->style || (template_name && mode)) return XMQ_ERROR_BAD_VALUE;
+    if ((template_name && !*template_name) || (mode && !*mode)) return XMQ_ERROR_BAD_VALUE;
+    char *t = template_name ? strdup(template_name) : NULL, *m = mode ? strdup(mode) : NULL;
+    if ((template_name && !t) || (mode && !m)) return XMQ_ERROR_OOM;
+    free(xslt->start_template);
+    free(xslt->start_mode);
+    xslt->start_template = t;
+    xslt->start_mode = m;
+    return XMQ_OK;
+}
+
+const char *xmqXsltErrorCode(XMQDoc *doc)
+{
+    return doc && doc->xslt_error_code_[0] ? doc->xslt_error_code_ : NULL;
 }
 
 XMQStatus xmqSetXsltOutputDir(XMQXslt *xslt, const char *dir)
@@ -9582,6 +9689,7 @@ XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
     *result = NULL;
     XmlDom *source = doc ? xmq_get_dom(doc) : NULL;
     if (!xslt || !source) return XMQ_ERROR_XSLT_TRANSFORM;
+    doc->xslt_error_code_[0] = xslt->error_code[0] = 0;
 #ifdef XML_XSLT30_MODULE
     if (xslt->style30)
     {
@@ -9611,6 +9719,7 @@ XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
 char *xmqSaveXsltResult(XMQXslt *xslt, XMQDoc *result, size_t *len)
 {
     if (!xslt || !result) return NULL;
+    result->xslt_error_code_[0] = xslt->error_code[0] = 0;
 #ifdef XML_XSLT30_MODULE
     if (xslt->style30) return xmq_save_xslt30_result(xslt, result, len);
 #endif
@@ -9629,6 +9738,9 @@ void xmqFreeXslt(XMQXslt *xslt)
 #endif
     for (size_t i = 0; i < 2 * xslt->num_params; i++) free(xslt->params[i]);
     free(xslt->params);
+    free(xslt->param_docs);
+    free(xslt->start_template);
+    free(xslt->start_mode);
     free(xslt->output_dir);
     xmqFreePermissions(xslt->permissions);
     if (xslt->messages) free_membuffer_and_free_content(xslt->messages);
@@ -9648,6 +9760,24 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath)
 {
     (void)xslt; (void)name; (void)value; (void)is_xpath;
+}
+
+XMQStatus xmqSetXsltParamDoc(XMQXslt *xslt, const char *name, XMQDoc *doc)
+{
+    (void)xslt; (void)name; (void)doc;
+    return XMQ_ERROR_EXCLUDED_FROM_BUILD;
+}
+
+XMQStatus xmqSetXsltStart(XMQXslt *xslt, const char *template_name, const char *mode)
+{
+    (void)xslt; (void)template_name; (void)mode;
+    return XMQ_ERROR_EXCLUDED_FROM_BUILD;
+}
+
+const char *xmqXsltErrorCode(XMQDoc *doc)
+{
+    (void)doc;
+    return NULL;
 }
 
 XMQStatus xmqSetXsltOutputDir(XMQXslt *xslt, const char *dir)

@@ -11,6 +11,10 @@ XPath 3.1 can now be used from C: xmqSelect3 gives an XMQSequence of nodes, atom
 maps, arrays and functions, with parameters, namespaces... in an XMQXPath3. See doc/C_API.md.
 In Java Query.select3 gives a Sequence of Items, with an XPath3 for the settings.
 
+In the C api xmqSetXsltParamDoc gives a stylesheet a document as a parameter, xmqSetXsltStart starts
+an XSLT 3.0 transform with a template or a mode, and xmqXsltErrorCode gives the code of its error.
+NAME@=FILE now also works with an XSLT 3.0 stylesheet, and needs no --permit-reading-files.
+
 ATTENTION! New command line syntax. A command now starts with a colon:
     xmq pom.xml :select //dependency :to-json
     xmq index.html :delete //script :br

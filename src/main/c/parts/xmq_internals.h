@@ -165,6 +165,7 @@ struct XMQDoc
     char *ixml_completions_; // What could follow the input of the last ixml parse (XMQ_FLAG_IXML_COMPLETE).
     char *xslt_encoding_; // The encoding of a result of an XSLT 3.0 stylesheet, see xmqSaveXsltResult,
     char *xslt_options_; // and how to serialize it. NULL when the document is the serialized text.
+    char xslt_error_code_[16]; // Of the last compile or transform (XSLT 3.0), see xmqXsltErrorCode.
 };
 
 #ifdef __cplusplus

@@ -207,6 +207,8 @@ const Xp3Value *xml_xslt30_select_or_content(Xslt30Run *r, const Xslt30Instr *i)
     return select ? xml_xslt30_eval(r, select->expr) : xml_xslt30_content(r, i);
 }
 
+static const Xp3Value *x30_document_param(Xslt30Run *r, XMQNode *document);
+
 /** The value of a variable, or the default value of a parameter. */
 static const Xp3Value *x30_variable_value(Xslt30Run *r, const Xslt30Instr *i, const char *code)
 {
@@ -334,7 +336,7 @@ static const Xp3Value *x30_global(Xslt30Run *r, size_t index)
         memset(&st, 0, sizeof(st));
         st.xpath = r->start->xpath;
         memset(&r->d.focus, 0, sizeof(r->d.focus));
-        const Xp3Value *given = p->value ? p->value : xml_xslt30_eval(r, xml_xslt30_expr(&r->c, NULL, &st, p->select, false));
+        const Xp3Value *given = p->document ? x30_document_param(r, p->document) : p->value ? p->value : xml_xslt30_eval(r, xml_xslt30_expr(&r->c, NULL, &st, p->select, false));
         v = xml_xslt30_convert(r, given, as, "value of the parameter", "XTTE0590");
     }
     if (!v)
@@ -1717,6 +1719,14 @@ static XMQNode *x30_source(Xslt30Run *r, XMQNode *source)
     XMQNode *copy = xml_xslt30_copy_document(r, source);
     x30_strip_source(r->s, r->s->top, copy, false);
     return copy;
+}
+
+/** The value of a parameter that is a document. */
+static const Xp3Value *x30_document_param(Xslt30Run *r, XMQNode *document)
+{
+    Xp3Value *v = xml_xslt30_new_value(r);
+    xp3_value_add_node(r->ctx, v, x30_source(r, document));
+    return v;
 }
 
 // The start //////////////////////////////////////////////////////////////////////////////

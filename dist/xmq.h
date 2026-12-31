@@ -2807,6 +2807,48 @@ XMQ_NODISCARD XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *sett
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath);
 
 /**
+   Set a top level parameter of the stylesheet to a document (like NAME@=FILE on the command line).
+   The relative uris in it are resolved against its source name.
+
+   @param xslt The compiled stylesheet.
+   @param name The parameter name, see xmqSetXsltParam. An earlier value of the parameter is replaced.
+   @param doc The document, which is not changed. It is not copied, so it must live as long as the
+              transforms that use it.
+   @return XMQ_OK, XMQ_ERROR_OOM, XMQ_ERROR_EXCLUDED_FROM_BUILD, or XMQ_ERROR_BAD_VALUE if an argument is
+           NULL or the name is empty.
+*/
+XMQStatus xmqSetXsltParamDoc(XMQXslt *xslt, const char *name, XMQDoc *doc);
+
+/**
+   Start the transforms with a template, or with the template rules of a mode. Without it, or with NULL
+   for both, a transform starts with the template rules of the default mode.
+   A name in a namespace is written {uri}local.
+
+   @param xslt The compiled stylesheet, of version 2.0 or later.
+   @param template_name The named template, the document is its context item. One that does not exist
+                        is the error XTDE0040 of the transform. NULL to start with a mode.
+   @param mode The mode, the document is matched with its template rules. One that does not exist is the
+               error XTDE0045 of the transform. NULL to start with a template.
+   @return XMQ_OK, XMQ_ERROR_OOM, XMQ_ERROR_EXCLUDED_FROM_BUILD, or XMQ_ERROR_BAD_VALUE if xslt is NULL
+           or has the version 1.0, a name is empty, or both are given.
+*/
+XMQStatus xmqSetXsltStart(XMQXslt *xslt, const char *template_name, const char *mode);
+
+/**
+   Get the code of the error when a stylesheet of version 2.0 or later cannot be compiled, or its
+   transform or the serialization of its result fails, eg XTSE0010 or XTDE0040. The codes are those of the
+   XSLT 3.0 and XPath 3.1 specifications, or that of error() or xsl:message(error-code=...), which has
+   its prefix and is cut at 15 bytes.
+
+   @param doc The document that has the messages: the stylesheet given to xmqCompileXslt, the document given
+              to xmqTransform or the result given to xmqSaveXsltResult.
+   @return The code, valid until the document is freed or used by one of these functions again. NULL if there
+           was no error, or one without a code: of XSLT 1.0, a file that cannot be written, or a part of
+           XSLT 3.0 that is not implemented.
+*/
+const char *xmqXsltErrorCode(XMQDoc *doc);
+
+/**
    Set the directory that the href of xsl:result-document is relative to. An href can still
    lead outside it. The directory is made when a file is written there.
 
