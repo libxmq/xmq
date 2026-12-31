@@ -952,3 +952,8 @@ the error of a stylesheet, schema or package with bad xmq syntax differently (fi
 
 Stylesheets, XPath 3.1 expressions and schemas read and write no files without `--permit-reading-files`, `--permit-writing-files` and
 `--permit-env-var`, in the C api `XMQPermissions` (`permissions.c`, `FilePermissions.java`). `tests/test_cmd_028_permissions.sh` tests both.
+
+## 2026-12-31 XPath 3.1 in the C api
+
+`xmqSelect3` with `XMQXPath3` and `XMQSequence` (`parts/select3.c`), also in the wasm wrapper. The commands `:select3`, `:delete3`,
+`:replace3` and `:for-each3` use it. `tests/test_017_select3.c` tests it.

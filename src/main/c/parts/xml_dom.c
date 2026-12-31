@@ -1068,6 +1068,9 @@ typedef struct
     XmlNs **to;
     size_t len;
     size_t cap;
+    // The children that are left out of the copy, NULL for none.
+    bool (*skip)(const XMQNode *node, void *data);
+    void *skip_data;
 } XmlDomNsMap;
 
 static void xml_dom_nsmap_add(XmlDomNsMap *m, XmlNs *from, XmlNs *to)
@@ -1173,6 +1176,7 @@ static XMQNode *xml_node_copy_internal(XmlDom *dom, const XMQNode *node, bool de
     {
         for (const XMQNode *c = node->first_child; c; c = c->next)
         {
+            if (map->skip && map->skip(c, map->skip_data)) continue;
             XMQNode *nc = xml_node_copy_internal(dom, c, true, map);
             xml_node_append_child(n, nc);
         }
@@ -1183,8 +1187,18 @@ static XMQNode *xml_node_copy_internal(XmlDom *dom, const XMQNode *node, bool de
 XMQNode *xml_node_copy(XmlDom *dom, const XMQNode *node, bool deep)
 {
     assert(node->kind != XML_DOM_DOCUMENT);
-    XmlDomNsMap map = { NULL, NULL, 0, 0 };
+    XmlDomNsMap map = { NULL, NULL, 0, 0, NULL, NULL };
     XMQNode *n = xml_node_copy_internal(dom, node, deep, &map);
+    free(map.from);
+    free(map.to);
+    return n;
+}
+
+XMQNode *xml_node_copy_without(XmlDom *dom, const XMQNode *node, bool (*skip)(const XMQNode *node, void *data), void *data)
+{
+    assert(node->kind != XML_DOM_DOCUMENT);
+    XmlDomNsMap map = { NULL, NULL, 0, 0, skip, data };
+    XMQNode *n = xml_node_copy_internal(dom, node, true, &map);
     free(map.from);
     free(map.to);
     return n;

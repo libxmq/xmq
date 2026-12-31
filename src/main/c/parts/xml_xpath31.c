@@ -10519,6 +10519,9 @@ struct Xp3Result
 {
     Xp3ResultItem *items;
     size_t size;
+    // Why a map or an array has no element.
+    bool has_element_error;
+    Xp3Error element_error;
     // The nodes made by the evaluation, see Xp3Ctx.
     XmlDom *constructed;
     XMQNode **roots;
@@ -12581,20 +12584,17 @@ bool xp3_ctx_has_read(const Xp3Ctx *c, const char *uri)
 
 // One evaluation of a text //////////////////////////////////////////////////////////////
 
-/** The result of the value, which takes over the nodes made by the evaluation. */
-static Xp3Result *xp3_make_result(Xp3Ctx *c, const Xp3Value *v, bool maps_as_elements, Xp3Error *error)
+/** Fill in the items of the result with the nodes and the texts of the atomic values and the functions, and
+    of the maps and arrays when they do not become elements. False and the error when it fails. */
+static bool xp3_result_items(Xp3Ctx *c, Xp3Result *result, Xp3Seq s, bool maps_as_elements, Xp3Error *error)
 {
-    Xp3Result *result = (Xp3Result*)calloc(1, sizeof(Xp3Result));
     Xp3Entry en;
     xp3_enter(c, &en, NULL, error);
     if (setjmp(en.here))
     {
         xp3_leave(c, &en);
-        xp3_result_free(result);
-        return NULL;
+        return false;
     }
-    if (!result) xp3_raise(c, "XPDY0130", "out of memory");
-    Xp3Seq s = v->s;
     result->items = (Xp3ResultItem*)calloc(s.n ? s.n : 1, sizeof(Xp3ResultItem));
     if (!result->items) xp3_raise(c, "XPDY0130", "out of memory");
     for (size_t i = 0; i < s.n; i++)
@@ -12602,16 +12602,7 @@ static Xp3Result *xp3_make_result(Xp3Ctx *c, const Xp3Value *v, bool maps_as_ele
         Xp3ResultItem *ri = &result->items[i];
         ri->type = xp3_type_name(s.it[i].t);
         if (s.it[i].t == XP3_NODE) ri->node = s.it[i].v.n;
-        else if (maps_as_elements && (s.it[i].t == XP3_MAP || s.it[i].t == XP3_ARRAY))
-        {
-            XmlDom *dom = xml_dom_new();
-            xp3_keep_doc(c, dom);
-            XMQNode *e = xml_node_new_element(dom, "_", NULL);
-            xml_node_append_child(xml_dom_document(dom), e);
-            xp3_result_json_item(c, dom, e, s.it[i]);
-            ri->node = e;
-        }
-        else
+        else if (!maps_as_elements || (s.it[i].t != XP3_MAP && s.it[i].t != XP3_ARRAY))
         {
             const char *str;
             if (xp3_is_function_item(s.it[i].t))
@@ -12627,6 +12618,58 @@ static Xp3Result *xp3_make_result(Xp3Ctx *c, const Xp3Value *v, bool maps_as_ele
         result->size = i + 1;
     }
     xp3_leave(c, &en);
+    return true;
+}
+
+/** Make the elements of the maps and arrays (maps_as_elements). False and the error when one of them
+    cannot be an element. */
+static bool xp3_result_elements(Xp3Ctx *c, Xp3Result *result, Xp3Seq s, Xp3Error *error)
+{
+    Xp3Entry en;
+    xp3_enter(c, &en, NULL, error);
+    if (setjmp(en.here))
+    {
+        xp3_leave(c, &en);
+        return false;
+    }
+    for (size_t i = 0; i < s.n; i++)
+    {
+        if (s.it[i].t != XP3_MAP && s.it[i].t != XP3_ARRAY) continue;
+        XmlDom *dom = xml_dom_new();
+        xp3_keep_doc(c, dom);
+        XMQNode *e = xml_node_new_element(dom, "_", NULL);
+        xml_node_append_child(xml_dom_document(dom), e);
+        xp3_result_json_item(c, dom, e, s.it[i]);
+        result->items[i].node = e;
+    }
+    xp3_leave(c, &en);
+    return true;
+}
+
+/** The result of the value, which takes over the nodes made by the evaluation. With
+    keep_element_error a map that cannot be an element does not fail, the result has the error. */
+static Xp3Result *xp3_make_result(Xp3Ctx *c, const Xp3Value *v, bool maps_as_elements, bool keep_element_error, Xp3Error *error)
+{
+    Xp3Result *result = (Xp3Result*)calloc(1, sizeof(Xp3Result));
+    if (!result)
+    {
+        snprintf(error->code, sizeof(error->code), "XPDY0130");
+        snprintf(error->message, sizeof(error->message), "out of memory");
+        return NULL;
+    }
+    bool ok = xp3_result_items(c, result, v->s, maps_as_elements, error);
+    if (ok && maps_as_elements && !xp3_result_elements(c, result, v->s, keep_element_error ? &result->element_error : error))
+    {
+        result->has_element_error = true;
+        // The information about the error is freed with the context.
+        result->element_error.info = NULL;
+        ok = keep_element_error;
+    }
+    if (!ok)
+    {
+        xp3_result_free(result);
+        return NULL;
+    }
     result->constructed = c->constructed;
     result->roots = c->roots;
     result->num_roots = c->num_roots;
@@ -12692,24 +12735,55 @@ static const Xp3Value *xp3_external_eval(Xp3Ctx *c, const Xp3Variable *var, cons
     return NULL;
 }
 
-Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *settings, Xp3Error *error)
+struct Xp3Query
 {
-    Xp3Error dummy;
-    if (!error) error = &dummy;
-    memset(error, 0, sizeof(*error));
+    Xp3Externals ext;   // Finds the variables when the expression is compiled, has no values.
+    Xp3Names names;
+    Xp3Settings with;   // The settings with the names of the variables, which expr refers to.
+    Xp3Expr *expr;
+};
 
-    Xp3Settings none;
-    memset(&none, 0, sizeof(none));
-    if (!settings) settings = &none;
+Xp3Query *xp3_query_new(const char *expr, const Xp3Settings *settings, Xp3Error *error)
+{
+    memset(error, 0, sizeof(*error));
+    Xp3Query *q = (Xp3Query*)calloc(1, sizeof(Xp3Query));
+    if (!q)
+    {
+        snprintf(error->code, sizeof(error->code), "XPDY0130");
+        snprintf(error->message, sizeof(error->message), "out of memory");
+        return NULL;
+    }
+    q->ext.settings = settings;
+    q->names.data = &q->ext;
+    q->names.find_variable = xp3_external_find;
+    q->with = *settings;
+    q->with.names = &q->names;
+    q->expr = xp3_compile(expr, &q->with, error);
+    error->info = NULL;
+    if (q->expr) return q;
+    free(q);
+    return NULL;
+}
+
+void xp3_query_free(Xp3Query *q)
+{
+    if (!q) return;
+    xp3_expr_free(q->expr);
+    free(q);
+}
+
+/** Evaluate the query, see xp3_make_result. */
+static Xp3Result *xp3_query_eval(const Xp3Query *q, XMQNode *context, bool keep_element_error, Xp3Error *error)
+{
+    memset(error, 0, sizeof(*error));
+    const Xp3Settings *settings = q->ext.settings;
     size_t num = settings->num_variables;
     Xp3Externals ext = { settings, (const Xp3Value**)calloc(num + 1, sizeof(Xp3Value*)) };
     Xp3Expr **exprs = (Xp3Expr**)calloc(num + 1, sizeof(Xp3Expr*));
-    Xp3Names names = { &ext, xp3_external_find, NULL };
     Xp3Host host = { &ext, xp3_external_value, NULL, NULL, NULL, NULL };
     // The expressions of the variables see no variables.
-    Xp3Settings alone = *settings, with = *settings;
+    Xp3Settings alone = *settings;
     alone.names = NULL;
-    with.names = &names;
     Xp3Ctx *c = xp3_ctx_new(settings, &host);
     Xp3Result *result = NULL;
     if (!ext.values || !exprs || !c)
@@ -12719,7 +12793,7 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
     }
     else
     {
-        bool ok = (exprs[num] = xp3_compile(expr, &with, error)) != NULL;
+        bool ok = true;
         for (size_t i = 0; ok && i < num; i++)
         {
             ext.values[i] = xp3_external_eval(c, &settings->variables[i], &alone, &exprs[i], error);
@@ -12733,20 +12807,44 @@ Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *s
             if (v && xp3_value_add_node(c, v, context)) at.value = v;
             at.pos = at.size = 1;
         }
-        const Xp3Value *v = ok ? xp3_run(c, exprs[num], &at, error) : NULL;
-        if (v) result = xp3_make_result(c, v, settings->maps_as_elements, error);
+        const Xp3Value *v = ok ? xp3_run(c, q->expr, &at, error) : NULL;
+        if (v) result = xp3_make_result(c, v, settings->maps_as_elements, keep_element_error, error);
     }
     if (result)
     {
         result->on_free = c->on_free;
         c->on_free = NULL;
     }
-    if (exprs) for (size_t i = 0; i <= num; i++) xp3_expr_free(exprs[i]);
+    if (exprs) for (size_t i = 0; i < num; i++) xp3_expr_free(exprs[i]);
     error->info = NULL;
     xp3_ctx_free(c);
     free(exprs);
     free((void*)ext.values);
     return result;
+}
+
+Xp3Result *xp3_query_run(const Xp3Query *q, XMQNode *context, Xp3Error *error)
+{
+    return xp3_query_eval(q, context, true, error);
+}
+
+Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *settings, Xp3Error *error)
+{
+    Xp3Error dummy;
+    if (!error) error = &dummy;
+    Xp3Settings none;
+    memset(&none, 0, sizeof(none));
+    if (!settings) settings = &none;
+    Xp3Query *q = xp3_query_new(expr, settings, error);
+    if (!q) return NULL;
+    Xp3Result *result = xp3_query_eval(q, context, false, error);
+    xp3_query_free(q);
+    return result;
+}
+
+const Xp3Error *xp3_result_element_error(const Xp3Result *r)
+{
+    return r && r->has_element_error ? &r->element_error : NULL;
 }
 
 size_t xp3_result_size(const Xp3Result *r)

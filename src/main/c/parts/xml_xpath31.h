@@ -233,6 +233,20 @@ typedef struct Xp3Result Xp3Result;
 */
 Xp3Result *xp3_evaluate(const char *expr, XMQNode *context, const Xp3Settings *settings, Xp3Error *error);
 
+/** An expression compiled once and evaluated many times, with the variables of the settings. The
+    settings must live as long. Between the evaluations a variable can get another value, and
+    variables can be added at the end, but the parts that a compiled expression uses must not change. */
+typedef struct Xp3Query Xp3Query;
+
+/** Compile the expression, or return NULL and fill in error. */
+Xp3Query *xp3_query_new(const char *expr, const Xp3Settings *settings, Xp3Error *error);
+/** Evaluate it, like xp3_evaluate, but a map or an array that cannot be an element (maps_as_elements) is
+    not an error: it has neither a node nor a string, see xp3_result_element_error. */
+Xp3Result *xp3_query_run(const Xp3Query *q, XMQNode *context, Xp3Error *error);
+void xp3_query_free(Xp3Query *q);
+/** Why a map or an array of the result has no element, or NULL when they all have one. */
+const Xp3Error *xp3_result_element_error(const Xp3Result *r);
+
 size_t xp3_result_size(const Xp3Result *r);
 /** The node of item i, or NULL when the item is an atomic value. */
 XMQNode *xp3_result_node(const Xp3Result *r, size_t i);

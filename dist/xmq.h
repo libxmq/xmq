@@ -52,7 +52,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 // #define XMQ_NO_IXML          No ixml (the yaep engine, ixml grammars, xmqParseBufferWithIXML...).
 // #define XMQ_NO_HTML          No html parsing and printing (also not the xslt html output method),
 //                              htmq and render-html are xmq and are not affected.
-// #define XMQ_NO_XPATH31       No XPath 3.1 (the expression parser, the command select3), nor XSLT 3.0.
+// #define XMQ_NO_XPATH31       No XPath 3.1 (xmqSelect3, the command select3), nor XSLT 3.0.
 // #define XMQ_NO_XSLT30        No XSLT 3.0, only stylesheets of version 1.0 and 1.1 can be used.
 
 // The functions that create something or parse return an XMQStatus that must be checked, the
@@ -2429,6 +2429,305 @@ XMQStatus xmqPermitWriting(XMQPermissions *permissions, const char *dir);
    @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if an argument is NULL or name is empty.
 */
 XMQStatus xmqPermitEnvVar(XMQPermissions *permissions, const char *name);
+
+/////////////////////////////////////////////////////////////////////////////////////
+// XPath 3.1
+
+/**
+   The settings of XPath 3.1 expressions: namespaces, parameters, permissions... for xmqSelect3. All of
+   them are optional.
+
+   An expression is compiled the first time it is used, and the compiled expression is kept (the last
+   64 of them), so use the same XMQXPath3 for many selections. A parameter can get a new value between
+   the selections without compiling the expression again, any other setting drops the compiled expressions.
+
+   @code
+   XMQXPath3 *xp = NULL;
+   if (xmqNewXPath3(&xp) != XMQ_OK) return 1;
+   xmqAddXPath3Namespace(xp, "a", "http://www.w3.org/2005/Atom");
+   xmqSetXPath3Param(xp, "word", "xmq", false);
+   XMQSequence *seq = NULL;
+   if (xmqSelect3(doc, "sort(//a:title[contains(., $word)])", xp, &seq) == XMQ_OK)
+   {
+       for (size_t i = 0; i < xmqSequenceCount(seq); i++) printf("%s\n", xmqSequenceString(seq, i));
+   }
+   else if (xmqSequenceError(seq)) fprintf(stderr, "%s\n", xmqSequenceError(seq));
+   xmqFreeSequence(seq);
+   xmqFreeXPath3(xp);
+   @endcode
+
+   One thread at a time can use an XMQXPath3.
+*/
+typedef struct XMQXPath3 XMQXPath3;
+
+/**
+   The result of an XPath 3.1 expression, created by xmqSelect3: a sequence of any number of items, which
+   can be nodes, atomic values (strings, numbers, dates...), maps, arrays and functions.
+
+   The nodes of the document belong to the document, which must not be changed or freed while the sequence
+   is used. The nodes that the expression made, eg with parse-xml, belong to the sequence.
+*/
+typedef struct XMQSequence XMQSequence;
+
+/** What an item of an XMQSequence is. */
+typedef enum
+{
+    /** There is no such item. */
+    XMQ_ITEM_NONE = 0,
+    /** A node: an element, attribute, text, document... */
+    XMQ_ITEM_NODE = 1,
+    /** An atomic value, see xmqSequenceType. */
+    XMQ_ITEM_ATOMIC = 2,
+    /** A map. */
+    XMQ_ITEM_MAP = 3,
+    /** An array. */
+    XMQ_ITEM_ARRAY = 4,
+    /** A function that is not a map or an array. */
+    XMQ_ITEM_FUNCTION = 5
+} XMQItemKind;
+
+/**
+   Create settings without namespaces and parameters, where nothing is permitted.
+
+   @param xp Receives the settings, free them with xmqFreeXPath3.
+   @return XMQ_OK, XMQ_ERROR_OOM, XMQ_ERROR_EXCLUDED_FROM_BUILD, or XMQ_ERROR_BAD_VALUE if xp is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqNewXPath3(XMQXPath3 **xp);
+
+/**
+   Free the settings. The sequences selected with them can still be used.
+
+   @param xp The settings, may be NULL.
+*/
+void xmqFreeXPath3(XMQXPath3 *xp);
+
+/**
+   Declare a prefix for the expressions. The prefixes xml, xs, fn, math, map, array and err are already
+   declared, those of the document are not.
+
+   @param xp The settings.
+   @param prefix The prefix. The uri of an earlier declaration of it is replaced.
+   @param uri The namespace.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if an argument is NULL or empty.
+*/
+XMQStatus xmqAddXPath3Namespace(XMQXPath3 *xp, const char *prefix, const char *uri);
+
+/**
+   Set a parameter, which the expressions use as the variable $name.
+
+   @param xp The settings.
+   @param name The name. A name in a namespace is written {uri}local.
+   @param value The value. An earlier value of the parameter is replaced.
+   @param is_xpath If true the value is an XPath 3.1 expression (like NAME:=VALUE on the command line), which
+                   has no context item and sees no parameters. It is evaluated by each selection, and an
+                   error in it is an error of the selection. Otherwise a string (like NAME=VALUE).
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if an argument is NULL or the name is not a name.
+*/
+XMQStatus xmqSetXPath3Param(XMQXPath3 *xp, const char *name, const char *value, bool is_xpath);
+
+/**
+   Set a parameter to a document (like NAME@=FILE on the command line). doc('xmq-param:NAME') returns it too.
+
+   @param xp The settings.
+   @param name The name, see xmqSetXPath3Param.
+   @param doc The document. It is not copied, so it must live as long as the settings and the sequences.
+   @return The status, see xmqSetXPath3Param.
+*/
+XMQStatus xmqSetXPath3ParamDoc(XMQXPath3 *xp, const char *name, XMQDoc *doc);
+
+/**
+   Set the namespace of the element names without a prefix in the expressions.
+
+   @param xp The settings.
+   @param uri The namespace, NULL for none.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if xp is NULL.
+*/
+XMQStatus xmqSetXPath3ElementNamespace(XMQXPath3 *xp, const char *uri);
+
+/**
+   Set the default collation, which strings are compared and sorted with.
+
+   @param xp The settings.
+   @param uri The collation, eg http://www.w3.org/2013/collation/UCA?strength=primary, NULL for the order
+              of the code points. One that is not supported is the error FOCH0002 when it is used.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if xp is NULL.
+*/
+XMQStatus xmqSetXPath3Collation(XMQXPath3 *xp, const char *uri);
+
+/**
+   Set the static base uri, which the relative uris of doc(), unparsed-text()... are resolved against.
+
+   @param xp The settings.
+   @param uri An absolute uri, eg file:///home/me/, NULL for none (then a relative uri is a path from the
+              current directory).
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if xp is NULL.
+*/
+XMQStatus xmqSetXPath3BaseUri(XMQXPath3 *xp, const char *uri);
+
+/**
+   Set the files that the expressions can read, and the environment variables they can get. Without it only
+   the file of the document can be read.
+
+   @param xp The settings.
+   @param permissions The permissions, which are copied, NULL permits nothing.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if xp is NULL.
+*/
+XMQStatus xmqSetXPath3Permissions(XMQXPath3 *xp, XMQPermissions *permissions);
+
+/**
+   Evaluate an XPath 3.1 expression, with the document as the context item.
+
+   @param doc The document.
+   @param xpath The expression.
+   @param xp The settings, NULL for none.
+   @param sequence Receives the sequence, free it with xmqFreeSequence. When the expression is wrong it is
+                   a sequence without items, whose message is read with xmqSequenceError. NULL for
+                   XMQ_ERROR_OOM, XMQ_ERROR_BAD_VALUE and XMQ_ERROR_EXCLUDED_FROM_BUILD.
+   @return XMQ_OK, XMQ_ERROR_XPATH, XMQ_ERROR_OOM, XMQ_ERROR_EXCLUDED_FROM_BUILD, or XMQ_ERROR_BAD_VALUE if
+           doc, xpath or sequence is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqSelect3(XMQDoc *doc, const char *xpath, XMQXPath3 *xp, XMQSequence **sequence);
+
+/**
+   Evaluate an XPath 3.1 expression, with a node as the context item.
+
+   @param doc The document.
+   @param xpath The expression.
+   @param relative The context item, a node of the document or of a sequence, NULL for the document.
+   @param xp The settings, NULL for none.
+   @param sequence Receives the sequence, see xmqSelect3.
+   @return The status, see xmqSelect3.
+*/
+XMQ_NODISCARD XMQStatus xmqSelect3Rel(XMQDoc *doc, const char *xpath, XMQNode *relative, XMQXPath3 *xp, XMQSequence **sequence);
+
+/**
+   The number of items.
+
+   @param sequence The sequence, may be NULL.
+   @return The number of items, 0 for NULL or a failed expression.
+*/
+size_t xmqSequenceCount(XMQSequence *sequence);
+
+/**
+   What an item is.
+
+   @param sequence The sequence, may be NULL.
+   @param index The position, 0 is the first item.
+   @return The kind, XMQ_ITEM_NONE if the index is not less than xmqSequenceCount.
+*/
+XMQItemKind xmqSequenceKind(XMQSequence *sequence, size_t index);
+
+/**
+   The type of an item, eg xs:string, xs:integer, xs:date, node(), map(*), array(*) or function(*).
+
+   @param sequence The sequence, may be NULL.
+   @param index The position, 0 is the first item.
+   @return The type, or NULL if there is no such item.
+*/
+const char *xmqSequenceType(XMQSequence *sequence, size_t index);
+
+/**
+   The node of an item. For a map or an array it is an element that the sequence owns, in the form that
+   xmq gives json: map{'a':1} is the element _ with the child a.
+
+   @param sequence The sequence, may be NULL.
+   @param index The position, 0 is the first item.
+   @return The node, or NULL for an atomic value, a function, a map or array with a function in it, or if
+           there is no such item.
+*/
+XMQNode *xmqSequenceNode(XMQSequence *sequence, size_t index);
+
+/**
+   The string of an item: an atomic value as a string, or the text in a node (as it was the first time it
+   was asked for). For a function a text that shows its name. A map and an array have none, use xmqSequenceNode.
+
+   @param sequence The sequence, may be NULL.
+   @param index The position, 0 is the first item.
+   @return The string, owned by the sequence, or NULL for a map or an array, or if there is no such item or
+           memory is exhausted.
+*/
+const char *xmqSequenceString(XMQSequence *sequence, size_t index);
+
+/**
+   Get an item as an integer. The string of the atomic value or the node must be a decimal integer, with
+   any whitespace around it.
+
+   @param sequence The sequence.
+   @param index The position, 0 is the first item.
+   @param value Receives the integer, unchanged when it fails.
+   @return XMQ_OK, XMQ_ERROR_NOT_FOUND if there is no such item, XMQ_ERROR_DECODING if it is not an integer,
+           XMQ_ERROR_BAD_RANGE if it does not fit, XMQ_ERROR_XPATH for a failed expression, XMQ_ERROR_OOM, or
+           XMQ_ERROR_BAD_VALUE if sequence or value is NULL.
+*/
+XMQStatus xmqSequenceLong(XMQSequence *sequence, size_t index, int64_t *value);
+
+/**
+   Get an item as a double, written as an xs:double, eg 1.5, 1e3, INF or NaN.
+
+   @param sequence The sequence.
+   @param index The position, 0 is the first item.
+   @param value Receives the double, unchanged when it fails.
+   @return The status, see xmqSequenceLong.
+*/
+XMQStatus xmqSequenceDouble(XMQSequence *sequence, size_t index, double *value);
+
+/**
+   Get an item as a bool, written as an xs:boolean: true, false, 1 or 0.
+
+   @param sequence The sequence.
+   @param index The position, 0 is the first item.
+   @param value Receives the bool, unchanged when it fails.
+   @return The status, see xmqSequenceLong.
+*/
+XMQStatus xmqSequenceBool(XMQSequence *sequence, size_t index, bool *value);
+
+/**
+   Copy the items into a new document, like the command :select3: an attribute becomes an element, a map or an
+   array the element of xmqSequenceNode, and atomic values next to each other one text, separated by
+   spaces. A node inside another selected node, which comes later in the sequence, is only copied once.
+
+   @param sequence The sequence.
+   @param doc Receives the document, free it with xmqFreeDoc. It is independent of the sequence.
+   @return XMQ_OK, XMQ_ERROR_OOM, XMQ_ERROR_XPATH for a failed expression, or when there is a function in the
+           sequence (then xmqSequenceError has the message), or XMQ_ERROR_BAD_VALUE if an argument is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqSequenceToDoc(XMQSequence *sequence, XMQDoc **doc);
+
+/**
+   The status of the expression.
+
+   @param sequence The sequence, may be NULL.
+   @return XMQ_OK, or XMQ_ERROR_XPATH if the expression could not be compiled or evaluated.
+           XMQ_ERROR_OOM for NULL (XMQ_ERROR_EXCLUDED_FROM_BUILD without XPath 3.1).
+*/
+XMQStatus xmqSequenceStatus(XMQSequence *sequence);
+
+/**
+   The error message of a failed expression, or of a failed xmqSequenceToDoc, eg
+   "XPath error : XPST0003 ..." followed by the line of the expression and a ^ below a syntax error.
+
+   @param sequence The sequence, may be NULL.
+   @return The message, owned by the sequence, or NULL if there is no error.
+*/
+const char *xmqSequenceError(XMQSequence *sequence);
+
+/**
+   The code of the error, from the specifications of XPath 3.1 or the argument of error(), eg XPST0003 for a
+   syntax error and XPTY0004 for a value of the wrong type.
+
+   @param sequence The sequence, may be NULL.
+   @return The code, owned by the sequence, or NULL if there is no error, or if the expression uses a part of
+           XPath 3.1 that is not implemented. A code of the argument of error() has its prefix, and is cut
+           after 15 bytes.
+*/
+const char *xmqSequenceErrorCode(XMQSequence *sequence);
+
+/**
+   Free the sequence and the nodes made by the expression, but not those of the document.
+
+   @param sequence The sequence, may be NULL.
+*/
+void xmqFreeSequence(XMQSequence *sequence);
 
 /////////////////////////////////////////////////////////////////////////////////////
 // XSLT

@@ -293,3 +293,5 @@ select3 is checked against the W3C test suite [QT3](https://github.com/w3c/qt3te
 select3 does not implement the namespace axis, `fn:load-xquery-module`,
 a schema-aware type system, or the static typing feature. An `xs:decimal` has at most 38 digits. The known limitations are listed
 in [TODO.md](TODO.md), and `xmq :help select3` gives a summary.
+
+A C program evaluates the same expressions with `xmqSelect3`, see [C_API.md](C_API.md).

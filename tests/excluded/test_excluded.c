@@ -258,6 +258,31 @@ int main()
     check("features with xpath31", strstr(f, " xpath31") != NULL);
 #endif
 
+    // XPath 3.1: without it there are no settings and no sequences, but every function can be called.
+    XMQXPath3 *xp = NULL;
+    XMQSequence *seq = NULL;
+    XMQDoc *from_seq = NULL;
+    int64_t number = 0;
+    doc = parse("<a><b>1</b></a>", XMQ_CONTENT_XML, &ok);
+    status = xmqNewXPath3(&xp);
+#ifdef XMQ_NO_XPATH31
+    check("xmqNewXPath3 excluded", status == XMQ_ERROR_EXCLUDED_FROM_BUILD && xp == NULL);
+    check("xmqSelect3 excluded", xmqSelect3(doc, "//b", NULL, &seq) == XMQ_ERROR_EXCLUDED_FROM_BUILD && seq == NULL);
+    check("xmqSetXPath3Param excluded", xmqSetXPath3Param(xp, "n", "1", true) == XMQ_ERROR_EXCLUDED_FROM_BUILD);
+    check("the sequence excluded", xmqSequenceStatus(seq) == XMQ_ERROR_EXCLUDED_FROM_BUILD && xmqSequenceCount(seq) == 0 &&
+          xmqSequenceLong(seq, 0, &number) == XMQ_ERROR_EXCLUDED_FROM_BUILD && !xmqSequenceNode(seq, 0) && !xmqSequenceError(seq) &&
+          xmqSequenceKind(seq, 0) == XMQ_ITEM_NONE && xmqSequenceToDoc(seq, &from_seq) == XMQ_ERROR_EXCLUDED_FROM_BUILD);
+#else
+    check("xmqNewXPath3", status == XMQ_OK && xp != NULL);
+    check("xmqSetXPath3Param", xmqSetXPath3Param(xp, "n", "1", true) == XMQ_OK);
+    check("xmqSelect3", xmqSelect3(doc, "//b + $n", xp, &seq) == XMQ_OK && xmqSequenceLong(seq, 0, &number) == XMQ_OK && number == 2);
+    check("xmqSequenceToDoc", xmqSequenceToDoc(seq, &from_seq) == XMQ_OK && from_seq != NULL);
+#endif
+    xmqFreeDoc(from_seq);
+    xmqFreeSequence(seq);
+    xmqFreeXPath3(xp);
+    xmqFreeDoc(doc);
+
     if (!failed) printf("OK\n");
     return failed;
 }

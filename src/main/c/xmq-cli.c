@@ -27,6 +27,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/text.h"
 #include"parts/ixml.h"
 #include"parts/xml.h"
+#include"parts/select3.h"
 #include"parts/xml_xpath31.h"
 #include"parts/xml_xslt30.h"
 #include"parts/xml_uri.h"
@@ -4933,176 +4934,138 @@ bool cmd_select(XMQCliCommand *command)
 }
 
 #ifndef XMQ_NO_XPATH31
-/** Append the path to out as a URI path: backslashes become slashes and the characters
-    that a URI does not allow are escaped. */
-static void select3_uri_path(char *out, size_t size, const char *path)
+/** Print the error of an XPath 3.1 command. */
+static void cli_print_xpath3_error(XMQCliCommand *command, XMQSequence *seq)
 {
-    size_t o = strlen(out);
-    for (const unsigned char *p = (const unsigned char*)path; *p && o + 4 < size; p++)
+    const char *error = xmqSequenceError(seq);
+    const char *later = "not implemented: ";
+    if (!error) fprintf(stderr, "xmq: out of memory\n");
+    else if (!strncmp(error, later, strlen(later)))
     {
-        unsigned char c = *p == '\\' ? '/' : *p;
-        if (isalnum(c) || strchr("-._~/:!$&'()*+,;=@", c)) out[o++] = (char)c;
-        else o += (size_t)snprintf(out + o, size - o, "%%%02X", c);
+        fprintf(stderr, "xmq: %s does not implement %s yet\n", cmd_name(command->cmd), error + strlen(later));
     }
-    out[o] = 0;
+    else fprintf(stderr, "%s\n", error);
+}
+
+/** Set the parameter key, full is its name with the namespace: the document that has been read
+    for NAME@=FILE (it is found by the value, see parse_doc_param), or the expression. */
+static bool cli_xpath3_param(XMQCliCommand *command, XMQXPath3 *xp, const char *key, const char *full, const char *value)
+{
+    XMQStatus rc = XMQ_OK;
+    size_t len = strlen(key) + 32;
+    char *uri = (char*)malloc(len);
+    snprintf(uri, len, "xmq-param:%s", key);
+    for (size_t i = 0; i < command->num_param_docs && rc == XMQ_OK; i++)
+    {
+        if (!strcmp(command->param_doc_uris[i], uri)) rc = xmqSetXPath3ParamDoc(xp, full, command->param_docs[i]);
+    }
+    // The document remains available with doc() when a later parameter gives the name another value.
+    snprintf(uri, len, "doc('xmq-param:%s')", key);
+    if (rc == XMQ_OK && strcmp(uri, value)) rc = xmqSetXPath3Param(xp, full, value, true);
+    free(uri);
+    if (rc == XMQ_ERROR_OOM) fprintf(stderr, "xmq: out of memory\n");
+    // No expression can use a key that is not a name, it is ignored.
+    return rc == XMQ_OK || rc == XMQ_ERROR_BAD_VALUE;
 }
 #endif
 
 #ifndef XMQ_NO_XPATH31
-/** Evaluate the XPath 3.1 expression of the command (select3, delete3, replace3, for-each3)
-    with the document as context item, the prefixes of the root element, the parameters, the
-    default collation and the current directory as static base URI.
-    maps_as_elements turns a map or an array into elements (D90). Prints the error and
-    returns NULL when it fails. */
-static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
+/** Evaluate the XPath 3.1 expression of the command (select3, delete3, replace3, for-each3) with
+    the parameters of the command. A command that uses only nodes shows any map in its message.
+    Prints the error and returns NULL when it fails. */
+static XMQSequence *cli_xpath3(XMQCliCommand *command, bool only_nodes)
 {
     const char *name = cmd_name(command->cmd);
-    const char *xpath = command->xpath;
     verbose_("xmq=", "%s with xpath 3.1", name);
 
+    if (command->xslt_params && hashmap_size(command->xslt_params) > 64)
+    {
+        fprintf(stderr, "xmq: %s takes at most 64 parameters\n", name);
+        return NULL;
+    }
     XmlDom *doc = xmq_get_dom(command->env->doc);
+    XMQXPath3 *xp = NULL;
+    if (xmqNewXPath3(&xp) != XMQ_OK)
+    {
+        fprintf(stderr, "xmq: out of memory\n");
+        return NULL;
+    }
 
     // The prefixes declared on the root element can be used in the expression.
-    XmlXPathNamespace namespaces[64];
-    size_t num_namespaces = 0;
     XMQNode *root = xml_dom_root_element(doc);
-    for (XmlNs *ns = root ? xml_node_first_ns_decl(root) : NULL; ns && num_namespaces < 64; ns = xml_ns_next_decl(ns))
+    XmlNs *declared = root ? xml_node_first_ns_decl(root) : NULL;
+    for (XmlNs *ns = declared; ns; ns = xml_ns_next_decl(ns))
     {
-        if (!xml_ns_prefix(ns) || !xml_ns_prefix(ns)[0]) continue;
-        namespaces[num_namespaces].prefix = xml_ns_prefix(ns);
-        namespaces[num_namespaces].uri = xml_ns_uri(ns);
-        num_namespaces++;
+        if (xml_ns_prefix(ns) && xml_ns_prefix(ns)[0]) xmqAddXPath3Namespace(xp, xml_ns_prefix(ns), xml_ns_uri(ns));
     }
-    Xp3Settings settings;
-    memset(&settings, 0, sizeof(settings));
-    settings.namespaces = namespaces;
-    settings.num_namespaces = num_namespaces;
-    // A map or an array in the result becomes elements in the json mapping (D90).
-    settings.maps_as_elements = maps_as_elements;
-    settings.default_collation = command->env->default_collation;
-    settings.default_element_namespace = cli_default_element_namespace(command, doc);
-    // fn:transform reads the stylesheets from files.
-    settings.transform = xml_xslt30_fn_transform;
-    settings.permissions = command->env->permissions;
-    xmq_permissions_set_source(settings.permissions, xmqGetDocSourceName(command->env->doc));
+    xmqSetXPath3Collation(xp, command->env->default_collation);
+    xmqSetXPath3ElementNamespace(xp, cli_default_element_namespace(command, doc));
+    xmqSetXPath3Permissions(xp, command->env->permissions);
+    if (only_nodes) xmq_show_xpath3_maps(xp);
 
     // NAME:=EXPR, NAME=VALUE and NAME@=FILE (--param, --stringparam and --docparam) bind the
     // external variables $NAME (D89, D154), NAME is local or prefix:local with a prefix declared
     // on the root element.
-    Xp3Variable variables[64];
-    size_t num_variables = 0;
-    char *variable_names[64];
+    bool ok = true;
     if (command->xslt_params)
     {
         HashMapIterator *it = hashmap_iterate(command->xslt_params);
         const char *key;
         void *val;
-        bool ok = true;
         while (ok && hashmap_next_key_value(it, &key, &val))
         {
-            if (num_variables == 64)
-            {
-                fprintf(stderr, "xmq: %s takes at most 64 parameters\n", name);
-                ok = false;
-                break;
-            }
-            char *name = strdup(key);
-            variable_names[num_variables] = name;
-            Xp3Variable *v = &variables[num_variables++];
-            memset(v, 0, sizeof(*v));
-            v->select = (const char*)val;
-            char *colon = strchr(name, ':');
-            v->local = colon ? colon + 1 : name;
+            char *full = strdup(key);
+            const char *colon = strchr(key, ':');
             if (colon)
             {
-                *colon = 0;
-                for (size_t i = 0; i < num_namespaces && !v->uri; i++)
+                const char *uri = NULL;
+                size_t len = (size_t)(colon - key);
+                for (XmlNs *ns = declared; ns && !uri; ns = xml_ns_next_decl(ns))
                 {
-                    if (!strcmp(namespaces[i].prefix, name)) v->uri = namespaces[i].uri;
+                    const char *p = xml_ns_prefix(ns);
+                    if (p && strlen(p) == len && !strncmp(p, key, len)) uri = xml_ns_uri(ns);
                 }
-                if (!v->uri)
+                if (!uri)
                 {
                     fprintf(stderr, "xmq: the prefix of the parameter %s is not declared on the root element\n", key);
                     ok = false;
                 }
+                else
+                {
+                    free(full);
+                    len = strlen(uri) + strlen(colon) + 3;
+                    full = (char*)malloc(len);
+                    snprintf(full, len, "{%s}%s", uri, colon + 1);
+                }
             }
+            if (ok) ok = cli_xpath3_param(command, xp, key, full, (const char*)val);
+            free(full);
         }
         hashmap_free_iterator(it);
-        if (!ok)
-        {
-            for (size_t i = 0; i < num_variables; i++) free(variable_names[i]);
-            return NULL;
-        }
-        settings.variables = variables;
-        settings.num_variables = num_variables;
-    }
-    // The documents of the parameters NAME@=FILE, that doc('xmq-param:NAME') returns.
-    Xp3Document param_documents[64];
-    for (size_t i = 0; i < command->num_param_docs && i < 64; i++)
-    {
-        memset(&param_documents[i], 0, sizeof(param_documents[i]));
-        param_documents[i].uri = command->param_doc_uris[i];
-        param_documents[i].document = xml_dom_document(xmq_get_dom(command->param_docs[i]));
-    }
-    if (command->num_param_docs)
-    {
-        settings.documents = param_documents;
-        settings.num_documents = command->num_param_docs < 64 ? command->num_param_docs : 64;
     }
 
     // The static base URI is the current directory, as for an expression of the command
-    // line in Saxon, and the input document has the URI of its file during the evaluation.
-    char base_uri[4200] = "";
+    // line in Saxon.
     char cwd[4096];
     if (getcwd(cwd, sizeof(cwd)))
     {
+        char base_uri[4200] = "";
         snprintf(base_uri, sizeof(base_uri), "file://%s", cwd[0] == '/' ? "" : "/");
-        select3_uri_path(base_uri, sizeof(base_uri), cwd);
+        xmq_add_uri_path(base_uri, sizeof(base_uri), cwd);
         if (base_uri[strlen(base_uri) - 1] != '/') strcat(base_uri, "/");
-        settings.base_uri = base_uri;
-    }
-    const char *source = xmqGetDocSourceName(command->env->doc);
-    bool set_url = !xml_dom_url(doc) && source && strcmp(source, "-") && strcmp(source, "stdin") && strcmp(source, "-i argument");
-    if (set_url)
-    {
-        char url[4200] = "";
-        select3_uri_path(url, sizeof(url), source);
-        xml_dom_set_url(doc, url);
+        xmqSetXPath3BaseUri(xp, base_uri);
     }
 
-    Xp3Error error;
-    Xp3Result *result = xp3_evaluate(xpath, xml_dom_document(doc), &settings, &error);
-    // A later transform must not depend on it.
-    if (set_url) xml_dom_set_url(doc, NULL);
-    for (size_t i = 0; i < num_variables; i++) free(variable_names[i]);
-    if (!result)
+    XMQSequence *seq = NULL;
+    if (ok && xmqSelect3(command->env->doc, command->xpath, xp, &seq) != XMQ_OK)
     {
-        if (error.not_implemented)
-        {
-            fprintf(stderr, "xmq: %s does not implement %s yet\n", name, error.message);
-            return NULL;
-        }
-        if (!error.has_position)
-        {
-            fprintf(stderr, "XPath error : %s %s\n", error.code, error.message);
-            return NULL;
-        }
-        // Like the error of select, the line of the expression with a ^ below the error.
-        const char *line = xpath;
-        for (size_t l = 1; l < error.line; l++)
-        {
-            const char *nl = strchr(line, '\n');
-            if (!nl) break;
-            line = nl + 1;
-        }
-        const char *end = strchr(line, '\n');
-        int len = end ? (int)(end - line) : (int)strlen(line);
-        fprintf(stderr, "XPath error : %s %s\n%.*s\n%*s^\n", error.code, error.message, len, line, (int)error.col - 1, "");
-        return NULL;
+        cli_print_xpath3_error(command, seq);
+        xmqFreeSequence(seq);
+        seq = NULL;
     }
-    return result;
+    xmqFreeXPath3(xp);
+    return seq;
 }
-
 #endif
 
 bool cmd_select3(XMQCliCommand *command)
@@ -5111,94 +5074,26 @@ bool cmd_select3(XMQCliCommand *command)
     fprintf(stderr, "xmq: select3 is not available, xpath31 was excluded from the build (XMQ_NO_XPATH31)\n");
     return false;
 #else
-    XmlDom *doc = xmq_get_dom(command->env->doc);
-    Xp3Result *result = cli_xpath3(command, true);
-    if (!result) return false;
+    XMQSequence *seq = cli_xpath3(command, false);
+    if (!seq) return false;
 
-    // A function has no place in a document (maps and arrays are elements, see above).
-    for (size_t i = 0; i < xp3_result_size(result); i++)
+    XMQDoc *result = NULL;
+    if (xmqSequenceToDoc(seq, &result) != XMQ_OK)
     {
-        if (!xp3_result_node(result, i) && !strcmp(xp3_result_type(result, i), "function(*)"))
-        {
-            fprintf(stderr, "xmq: select3 cannot put a function in the result\n");
-            xp3_result_free(result);
-            return false;
-        }
+        // A function has no place in a document (maps and arrays are elements).
+        const char *code = xmqSequenceErrorCode(seq);
+        if (code && !strcmp(code, "SENR0001")) fprintf(stderr, "xmq: select3 cannot put a function in the result\n");
+        else cli_print_xpath3_error(command, seq);
+        xmqFreeSequence(seq);
+        return false;
     }
+    xmqFreeSequence(seq);
 
-    // Like select: the selected nodes are copied to the top of a new document, an attribute
-    // becomes an element and adjacent atomic values one text, separated by spaces
-    // (a b c). The items are handled from the last to the first, so that a selected node
-    // is taken out of the copy of a selected ancestor. They are unlinked, not freed, since
-    // the same node can be selected twice.
-    XmlDom *new_doc = xml_dom_new();
-    size_t size = xp3_result_size(result);
-    CliSelectNodes copies = { NULL, 0, 0 };
-    CliSelectNodes unlinked = { NULL, 0, 0 };
-    for (size_t i = size; i > 0; i--)
-    {
-        XMQNode *n = xp3_result_node(result, i - 1);
-        if (!n)
-        {
-            // A run of adjacent atomic values, from first to i-1, becomes one text with the
-            // values separated by a space, as in the sequence normalization of serialization 3.1.
-            size_t first = i - 1;
-            while (first > 0 && xp3_result_node(result, first - 1) == NULL) first--;
-            size_t len = 0;
-            for (size_t j = first; j < i; j++) len += strlen(xp3_result_string(result, j)) + 1;
-            char *joined = (char*)malloc(len + 1);
-            char *p = joined;
-            for (size_t j = first; j < i; j++)
-            {
-                const char *value = xp3_result_string(result, j);
-                size_t vlen = strlen(value);
-                if (j > first) *p++ = ' ';
-                memcpy(p, value, vlen);
-                p += vlen;
-            }
-            *p = 0;
-            cli_select_nodes_add(&copies, xml_node_new_text(new_doc, joined));
-            free(joined);
-            i = first + 1;
-        }
-        else if (is_attribute_node(n))
-        {
-            XMQNode *new_node = xml_node_new_element(new_doc, xml_node_name(n), NULL);
-            for (XMQNode *c = xml_node_first_child(n); c; c = xml_node_next(c))
-            {
-                xml_node_append_child(new_node, xml_node_copy(new_doc, c, true));
-            }
-            cli_select_nodes_add(&copies, new_node);
-        }
-        else if (xml_node_kind(n) == XML_DOM_NAMESPACE)
-        {
-            // Namespace nodes are not copied.
-        }
-        else if (xml_node_kind(n) == XML_DOM_DOCUMENT)
-        {
-            cli_copy_backwards(new_doc, &copies, n);
-        }
-        else
-        {
-            cli_copy_backwards(new_doc, &copies, n);
-            if (xml_node_parent(n))
-            {
-                xml_node_unlink(n);
-                cli_select_nodes_add(&unlinked, n);
-            }
-        }
-    }
-    for (size_t i = copies.size; i > 0; i--)
-    {
-        xml_add_root_child(new_doc, copies.nodes[i-1]);
-    }
-    free(copies.nodes);
-    for (size_t i = 0; i < unlinked.size; i++) xml_node_free(unlinked.nodes[i]);
-    free(unlinked.nodes);
-    xp3_result_free(result);
-
-    xmq_set_dom(command->env->doc, new_doc);
-    xml_dom_free(doc);
+    // The document of the command keeps its name and settings, only the content is replaced.
+    XmlDom *old = xmq_get_dom(command->env->doc);
+    xmq_set_dom(command->env->doc, xmq_get_dom(result));
+    xmq_set_dom(result, old);
+    xmqFreeDoc(result);
     return true;
 #endif
 }
@@ -5206,14 +5101,14 @@ bool cmd_select3(XMQCliCommand *command)
 #ifndef XMQ_NO_XPATH31
 /** Check that every item of the result of an XPath 3.1 command is a node, else print an
     error that names the first other item. */
-static bool cli_xpath3_only_nodes(XMQCliCommand *command, Xp3Result *result)
+static bool cli_xpath3_only_nodes(XMQCliCommand *command, XMQSequence *seq)
 {
-    for (size_t i = 0; i < xp3_result_size(result); i++)
+    for (size_t i = 0; i < xmqSequenceCount(seq); i++)
     {
-        if (!xp3_result_node(result, i))
+        if (xmqSequenceKind(seq, i) != XMQ_ITEM_NODE)
         {
             fprintf(stderr, "xmq: %s needs nodes, the result has the %s %s\n",
-                    cmd_name(command->cmd), xp3_result_type(result, i), xp3_result_string(result, i));
+                    cmd_name(command->cmd), xmqSequenceType(seq, i), xmqSequenceString(seq, i));
             return false;
         }
     }
@@ -5228,12 +5123,12 @@ static int cli_compare_node_order(const void *a, const void *b)
 /** The nodes of the result in document order without duplicates, without the document
     node and the namespace nodes, which cannot be changed, and the nodes that are not in the
     document of the command, which are freed with the result. Free nodes->nodes. */
-static void cli_xpath3_changeable_nodes(XMQCliCommand *command, Xp3Result *result, CliSelectNodes *nodes)
+static void cli_xpath3_changeable_nodes(XMQCliCommand *command, XMQSequence *seq, CliSelectNodes *nodes)
 {
     XMQNode *document = xml_dom_document(xmq_get_dom(command->env->doc));
-    for (size_t i = 0; i < xp3_result_size(result); i++)
+    for (size_t i = 0; i < xmqSequenceCount(seq); i++)
     {
-        XMQNode *n = xp3_result_node(result, i);
+        XMQNode *n = xmqSequenceNode(seq, i);
         XmlNodeKind k = xml_node_kind(n);
         if (k == XML_DOM_DOCUMENT || k == XML_DOM_NAMESPACE) continue;
         XMQNode *top = n;
@@ -5256,17 +5151,17 @@ bool cmd_delete3(XMQCliCommand *command)
     fprintf(stderr, "xmq: delete3 is not available, xpath31 was excluded from the build (XMQ_NO_XPATH31)\n");
     return false;
 #else
-    Xp3Result *result = cli_xpath3(command, false);
-    if (!result) return false;
-    if (!cli_xpath3_only_nodes(command, result))
+    XMQSequence *seq = cli_xpath3(command, true);
+    if (!seq) return false;
+    if (!cli_xpath3_only_nodes(command, seq))
     {
-        xp3_result_free(result);
+        xmqFreeSequence(seq);
         return false;
     }
     // Like delete: free in reverse document order, the deeper nodes first.
     CliSelectNodes nodes = { NULL, 0, 0 };
-    cli_xpath3_changeable_nodes(command, result, &nodes);
-    xp3_result_free(result);
+    cli_xpath3_changeable_nodes(command, seq, &nodes);
+    xmqFreeSequence(seq);
     for (size_t i = nodes.size; i > 0; i--) xml_node_free(nodes.nodes[i - 1]);
     free(nodes.nodes);
     return true;
@@ -5284,18 +5179,18 @@ bool cmd_replace3(XMQCliCommand *command)
         fprintf(stderr, "xmq: replace3 expects an xpath and a text, eg replace3 '//version' 1.2\n");
         return false;
     }
-    Xp3Result *result = cli_xpath3(command, false);
-    if (!result) return false;
-    if (!cli_xpath3_only_nodes(command, result))
+    XMQSequence *seq = cli_xpath3(command, true);
+    if (!seq) return false;
+    if (!cli_xpath3_only_nodes(command, seq))
     {
-        xp3_result_free(result);
+        xmqFreeSequence(seq);
         return false;
     }
     // In reverse document order, so that a node inside another matched node is replaced
     // before the content of the outer node replaces it.
     CliSelectNodes nodes = { NULL, 0, 0 };
-    cli_xpath3_changeable_nodes(command, result, &nodes);
-    xp3_result_free(result);
+    cli_xpath3_changeable_nodes(command, seq, &nodes);
+    xmqFreeSequence(seq);
     for (size_t i = nodes.size; i > 0; i--) xml_node_set_content(nodes.nodes[i - 1], command->content);
     free(nodes.nodes);
     return true;
@@ -5313,22 +5208,22 @@ bool cmd_for_each3(XMQCliCommand *command)
         fprintf(stderr, "xmq: for-each3 expects --shell=<command>\n");
         return false;
     }
-    Xp3Result *result = cli_xpath3(command, false);
-    if (!result) return false;
-    if (!cli_xpath3_only_nodes(command, result))
+    XMQSequence *seq = cli_xpath3(command, true);
+    if (!seq) return false;
+    if (!cli_xpath3_only_nodes(command, seq))
     {
-        xp3_result_free(result);
+        xmqFreeSequence(seq);
         return false;
     }
     // Like for-each, in the order of the result; an attribute runs the command for its
     // element, and the exit code of the command is not checked.
-    for (size_t i = 0; i < xp3_result_size(result); i++)
+    for (size_t i = 0; i < xmqSequenceCount(seq); i++)
     {
-        XMQNode *n = xp3_result_node(result, i);
+        XMQNode *n = xmqSequenceNode(seq, i);
         while (n && !is_element_node(n)) n = xml_node_parent(n);
         if (n) invoke_shell(n, command->content);
     }
-    xp3_result_free(result);
+    xmqFreeSequence(seq);
     return true;
 #endif
 }

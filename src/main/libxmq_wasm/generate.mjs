@@ -68,6 +68,8 @@ const OWNED = {
     XMQXslt: "xmqFreeXslt",
     XMQXsd: "xmqFreeXsd",
     XMQPermissions: "xmqFreePermissions",
+    XMQXPath3: "xmqFreeXPath3",
+    XMQSequence: "xmqFreeSequence",
 };
 const BORROWED = ["XMQNode", "XMQAttr"];
 const HANDLES = [...Object.keys(OWNED), ...BORROWED];
@@ -76,7 +78,10 @@ const FREE_FUNCTIONS = new Set(Object.values(OWNED));
 // An owned handle returned by these functions uses the handles of the arguments, eg a
 // selection uses its document. Other owned results (a compiled stylesheet, the result of a
 // transform) are independent of the arguments.
-const RESULT_USES_ARGS = new Set(["xmqNewParseState", "xmqSelect", "xmqSelectRel", "xmqNewQuery"]);
+const RESULT_USES_ARGS = new Set(["xmqNewParseState", "xmqSelect", "xmqSelectRel", "xmqNewQuery", "xmqSelect3", "xmqSelect3Rel"]);
+
+// The first handle uses the second one until it is freed: the C function keeps the pointer.
+const ARG_USES_ARG = { xmqSetXPath3ParamDoc: ["xp", "doc"] };
 
 // A const char * that C keeps (it does not copy the string): the string is kept in C memory
 // until it is replaced, or the handle of the first argument is freed, or forever for a global.
@@ -118,6 +123,8 @@ const OUT_RETURNS = {
     "XMQXslt * *": { name: "XMQReturnXslt", field: "xslt", type: "XMQXslt" },
     "XMQXsd * *": { name: "XMQReturnXsd", field: "xsd", type: "XMQXsd" },
     "XMQPermissions * *": { name: "XMQReturnPermissions", field: "permissions", type: "XMQPermissions" },
+    "XMQXPath3 * *": { name: "XMQReturnXPath3", field: "xp", type: "XMQXPath3" },
+    "XMQSequence * *": { name: "XMQReturnSequence", field: "sequence", type: "XMQSequence" },
     "XMQOutputSettings * *": { name: "XMQReturnOutputSettings", field: "settings", type: "XMQOutputSettings" },
     "XMQParseCallbacks * *": { name: "XMQReturnParseCallbacks", field: "callbacks", type: "XMQParseCallbacks" },
     "XMQParseState * *": { name: "XMQReturnParseState", field: "state", type: "XMQParseState" },
@@ -129,6 +136,7 @@ const OUT_RETURNS = {
     "int32_t *": { name: "XMQReturnInt", field: "int", type: "number", read: "peek32(op)" },
     "int64_t *": { name: "XMQReturnLong", field: "long", type: "bigint", read: "peek64(op)" },
     "double *": { name: "XMQReturnDouble", field: "double", type: "number", read: "peekDouble(op)" },
+    "bool *": { name: "XMQReturnBool", field: "bool", type: "boolean", read: "(peek32(op) & 255) !== 0" },
 };
 
 const NUMBERS = { "int": "number", "int32_t": "number", "double": "number", "size_t": "number" };
@@ -178,7 +186,7 @@ function note(f, text)
 
 function handleOf(t)
 {
-    const m = t.match(/^(const )?(XMQ[A-Za-z]+) \*$/);
+    const m = t.match(/^(const )?(XMQ[A-Za-z0-9]+) \*$/);
     if (m && HANDLES.includes(m[2])) return m[2];
     return null;
 }
@@ -386,9 +394,15 @@ function wrap(f)
     }
 
     // The handles of the arguments that a borrowed result belongs to.
-    const owner = handleArgs.find(([, h]) => h === "XMQDoc" || h === "XMQNode" || h === "XMQAttr" || h === "XMQSelection" || h === "XMQQuery");
+    const owner = handleArgs.find(([, h]) => h === "XMQDoc" || h === "XMQNode" || h === "XMQAttr" || h === "XMQSelection" || h === "XMQQuery" || h === "XMQSequence");
     const ownerExpr = owner ? owner[0] : "null";
-    const resultDeps = RESULT_USES_ARGS.has(f.name) ? "deps(" + handleArgs.map(([n]) => n).join(", ") + ")" : "[]";
+    // A sequence does not use the XMQXPath3 it was selected with, but the documents of its parameters.
+    const xp = handleArgs.find(([, h]) => h === "XMQXPath3");
+    const used = handleArgs.filter(a => a !== xp).map(([n]) => n);
+    if (xp) used.push("...(" + xp[0] + " ? " + xp[0] + "._deps : [])");
+    const resultDeps = RESULT_USES_ARGS.has(f.name) ? "deps(" + used.join(", ") + ")" : "[]";
+    const uses = ARG_USES_ARG[f.name];
+    if (uses) post.push("if (r === 0 && !" + uses[0] + "._deps.includes(" + uses[1] + ")) " + uses[0] + "._deps.push(" + uses[1] + ");");
 
     let jsRet;
     let result; // expression of the result from r, the C return value

@@ -458,24 +458,18 @@ xmq --ixml-fail-silent --ixml=g.ixml -i x; echo $?     # 0
 xmqj --ixml-fail-silent --ixml=g.ixml -i x; echo $?    # 1, as without the option
 ```
 
-## A public api for XPath 3.1 in C and Java
+## A public api for XPath 3.1 in Java
 
-XPath 3.1 can only be used through the commands `:select3`, `:delete3`, `:replace3` and `:for-each3`. The public apis have only
-XPath 1.0: `xmqSelect` and the getters (`xmqGetString`...) in `xmq.h`, `Query.select` and the getters in Java. In C (Java throws `BadXPathException` for the same):
+C has `xmqSelect3` (`xmq.h`, `parts/select3.c`). In Java XPath 3.1 can only be used through the commands `:select3`, `:delete3`, `:replace3` and
+`:for-each3`, the public `Query.select` and the getters have only XPath 1.0:
 
+```java
+query.select("sort(//a)")    // BadXPathException, Unregistered function: sort
 ```
-xmqSelect(doc, "for $x in //a return $x", &sel)   # XMQ_ERROR_XPATH, XPath error : Invalid expression
-xmqSelect(doc, "sort(//a)", &sel)                 # XMQ_ERROR_XPATH, XPath error : Unregistered function: sort
-```
 
-The evaluators exist but are internal: `xp3_evaluate` in `parts/xml_xpath31.h` (the command line includes that header) and
-`XPath31Query` in `org.libxmq.imp.xml.xpath31`. Add the same public api to both, C first (D166, D167):
-
-- `xmqSelect3(doc, xpath, xp, &seq)` and `xmqSelect3Rel`, with an optional `XMQXPath3` that holds the parameters, the namespaces, the
-  default element namespace, the default collation, the base uri and the permissions, and keeps the compiled expressions.
-- An `XMQSequence` of items with a kind, a type, a node or a value, the document that `:select3` gives, and the code of an error, eg XPTY0004.
-- In Java `Query.select3(xpath, XPath3)`, `Sequence`, and `code()` in `BadXPathException`.
-- With `XMQ_NO_XPATH31` the functions give `XMQ_ERROR_EXCLUDED_FROM_BUILD`.
+The evaluator exists but is internal, `XPath31Query` in `org.libxmq.imp.xml.xpath31`. Add the same api as in C (D167): `Query.select3(xpath, XPath3)`,
+where `XPath3` holds what `XMQXPath3` does, `Sequence` with typed items, `Permissions`, and `code()` in `BadXPathException`. The cases are
+in `tests/test_017_select3.c`.
 
 ## A public api for transforms in Java, and additions to that in C
 

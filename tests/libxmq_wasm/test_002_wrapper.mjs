@@ -393,6 +393,55 @@ async function test(kind, x)
         x.xmqFreeDoc(style);
     }
 
+    // XPath 3.1: the settings, the items of the sequence and the document made from it.
+    {
+        const xp = x.xmqNewXPath3().xp;
+        const other = parse(x, "<o>x</o>", x.XMQ_CONTENT_XML);
+        eq(kind + " xmqSetXPath3Param", x.xmqSetXPath3Param(xp, "n", "it's", false), x.XMQ_OK);
+        eq(kind + " xmqSetXPath3Param bad", x.xmqSetXPath3Param(xp, "a b", "1", false), x.XMQ_ERROR_BAD_VALUE);
+        eq(kind + " xmqSetXPath3ParamDoc", x.xmqSetXPath3ParamDoc(xp, "d", other), x.XMQ_OK);
+        eq(kind + " xmqAddXPath3Namespace", x.xmqAddXPath3Namespace(xp, "u", "urn:u"), x.XMQ_OK);
+        eq(kind + " xmqSetXPath3BaseUri", x.xmqSetXPath3BaseUri(xp, null), x.XMQ_OK);
+        const rs = x.xmqSelect3(p, "/r/*[1], $n, 9007199254740993, 1.5, true(), map{'k':1}, $d/o, abs#1", xp);
+        eq(kind + " xmqSelect3", rs.rc, x.XMQ_OK);
+        const seq = rs.sequence;
+        // The sequence can be used without the settings.
+        x.xmqFreeXPath3(xp);
+        const kinds = [];
+        for (let i = 0; i < x.xmqSequenceCount(seq); i++) kinds.push(x.xmqSequenceKind(seq, i));
+        eq(kind + " xmqSequenceKind", kinds.join(" "), [x.XMQ_ITEM_NODE, x.XMQ_ITEM_ATOMIC, x.XMQ_ITEM_ATOMIC, x.XMQ_ITEM_ATOMIC, x.XMQ_ITEM_ATOMIC,
+                                                        x.XMQ_ITEM_MAP, x.XMQ_ITEM_NODE, x.XMQ_ITEM_FUNCTION].join(" "));
+        eq(kind + " xmqSequenceType", x.xmqSequenceType(seq, 2), "xs:integer");
+        eq(kind + " xmqSequenceNode", x.xmqGetName(x.xmqSequenceNode(seq, 0)), "a");
+        eq(kind + " xmqSequenceNode map", x.xmqGetName(x.xmqSequenceNode(seq, 5)), "_");
+        eq(kind + " xmqSequenceString", x.xmqSequenceString(seq, 1), "it's");
+        eq(kind + " xmqSequenceString map", x.xmqSequenceString(seq, 5), null);
+        eq(kind + " xmqSequenceLong", x.xmqSequenceLong(seq, 2).long, 9007199254740993n);
+        eq(kind + " xmqSequenceLong decoding", x.xmqSequenceLong(seq, 3).rc, x.XMQ_ERROR_DECODING);
+        eq(kind + " xmqSequenceDouble", x.xmqSequenceDouble(seq, 3).double, 1.5);
+        eq(kind + " xmqSequenceBool", x.xmqSequenceBool(seq, 4).bool, true);
+        const rd = x.xmqSequenceToDoc(seq);
+        eq(kind + " xmqSequenceToDoc function", rd.rc, x.XMQ_ERROR_XPATH);
+        eq(kind + " xmqSequenceErrorCode", x.xmqSequenceErrorCode(seq), "SENR0001");
+        // It uses the documents of the parameters.
+        x.xmqFreeDoc(other);
+        let thrown = false;
+        try { x.xmqSequenceCount(seq); } catch (e) { thrown = true; }
+        check(kind + " a sequence with a freed document throws", thrown);
+        x.xmqFreeSequence(seq);
+
+        const s2 = x.xmqSelect3(p, "count(//*), 2", null).sequence;
+        const d2 = x.xmqSequenceToDoc(s2);
+        x.xmqFreeSequence(s2);
+        eq(kind + " xmqSequenceToDoc", d2.rc, x.XMQ_OK);
+        x.xmqFreeDoc(d2.doc);
+        const bad = x.xmqSelect3(p, "1 +", null);
+        eq(kind + " xmqSelect3 bad status", bad.rc, x.XMQ_ERROR_XPATH);
+        eq(kind + " xmqSelect3 bad code", x.xmqSequenceErrorCode(bad.sequence), "XPST0003");
+        eq(kind + " xmqSelect3 bad message", x.xmqSequenceError(bad.sequence).startsWith("XPath error : XPST0003 "), true);
+        x.xmqFreeSequence(bad.sequence);
+    }
+
     // xsd: validation messages through the settings and through xmqSetXsdMessageCallback.
     {
         const schema = parse(x, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:int"/></xs:schema>`, x.XMQ_CONTENT_XML);

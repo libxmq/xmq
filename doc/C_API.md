@@ -42,10 +42,12 @@ has no callbacks, and an `int` plus out-parameters binds easily from other langu
 - The message of a failed xpath is on the selection, which `xmqSelect` returns also on
   `XMQ_ERROR_XPATH`: `xmqSelectionError(sel)`. The messages of a failed xslt compile are
   also in `xmqDocError(stylesheet)`, of a failed transform in `xmqDocError(doc)`.
+- The message and the code of a failed XPath 3.1 expression are on the sequence, which `xmqSelect3` returns
+  also on `XMQ_ERROR_XPATH`: `xmqSequenceError(seq)` and `xmqSequenceErrorCode(seq)`.
 - Every free function accepts NULL, so one cleanup block works whatever was created.
 - `XMQ_NODISCARD` (`[[nodiscard]]` for C23 and C++17, else `warn_unused_result` for gcc
   and clang) marks the functions that allocate or parse: the `xmqNew*` functions, `xmqOf`,
-  the `xmqParse*` functions, `xmqSelect`, `xmqSelectRel`, `xmqChangePrefix`, `xmqCompileXslt`,
+  the `xmqParse*` functions, `xmqSelect`, `xmqSelectRel`, `xmqSelect3`, `xmqSelect3Rel`, `xmqSequenceToDoc`, `xmqChangePrefix`, `xmqCompileXslt`,
   `xmqTransform`, `xmqCompileXsd` and `xmqValidate`. The node builders (`xmqAddElement`
   etc) are not marked, since gcc does not let a `(void)` cast silence the warning.
 - The node builders come in pairs (D149): `xmqAddElement`, `xmqAddElementWithAttrs`,
@@ -97,9 +99,35 @@ The old functions were removed at once, with a major version.
 
 A stylesheet or a schema reads and writes no files, and gets no environment variables, unless the program permits it with
 `XMQPermissions` (`xmqNewPermissions`, `xmqPermitReading`, `xmqPermitWriting`, `xmqPermitEnvVar`, `xmqFreePermissions`) in the field
-`permissions` of `XMQXsltSettings` and `XMQXsdSettings`. The compiled stylesheet or schema keeps a copy. Without it only the source document,
+`permissions` of `XMQXsltSettings` and `XMQXsdSettings`, or with `xmqSetXPath3Permissions`. The compiled stylesheet, the schema and the `XMQXPath3` keep a copy. Without it only the source document,
 the stylesheet, its packages, the schema and the files that they include from the same directory can be read. What a loader or a result
 callback of the program does is not checked.
+
+## XPath 3.1
+
+`xmqSelect` and the getters use XPath 1.0. `xmqSelect3` evaluates an XPath 3.1 expression, as the command `:select3` does. The result is an
+`XMQSequence`: any number of items, which are nodes, atomic values (strings, numbers, dates...), maps, arrays or functions.
+
+```c
+XMQXPath3 *xp = NULL;
+XMQSequence *seq = NULL;
+double total = 0;
+XMQStatus rc = xmqNewXPath3(&xp);
+if (rc == XMQ_OK) rc = xmqSetXPath3Param(xp, "limit", "100", true);
+if (rc == XMQ_OK) rc = xmqSelect3(doc, "sum(//order[number(price) > $limit]/price)", xp, &seq);
+if (rc == XMQ_OK) rc = xmqSequenceDouble(seq, 0, &total);
+if (rc != XMQ_OK) fprintf(stderr, "%s\n", xmqSequenceError(seq) ? xmqSequenceError(seq) : "not a number");
+xmqFreeSequence(seq);
+xmqFreeXPath3(xp);
+```
+
+- `XMQXPath3` holds the namespaces, the parameters, the default element namespace, the default collation, the base uri and the permissions. It may be
+  NULL. It also keeps the compiled expressions, so use the same one for many selections, by one thread at a time.
+- An item has a kind (`xmqSequenceKind`), a type (`xmqSequenceType`, eg `xs:integer`), and a node (`xmqSequenceNode`) or a string
+  (`xmqSequenceString`). `xmqSequenceLong`, `xmqSequenceDouble` and `xmqSequenceBool` decode the string.
+- The node of a map or an array is the element that `:select3` gives, in the form that xmq gives json.
+- The nodes that an expression makes belong to the sequence, the others to the document. `xmqSequenceToDoc` copies the items into a new document.
+- Files and environment variables need `xmqSetXPath3Permissions`, see Permissions.
 
 ## Example
 

@@ -252,6 +252,8 @@ XMQNode *xml_node_replace(XMQNode *node, XMQNode *n);
 /** Deep (or shallow) copy node into dom. The copy is unlinked. Namespaces are shared refs, use reconcile.
     Attributes are always copied with their values. A DTD is always copied deep. */
 XMQNode *xml_node_copy(XmlDom *dom, const XMQNode *node, bool deep);
+/** Deep copy node without the nodes inside it, other than attributes, that skip returns true for. */
+XMQNode *xml_node_copy_without(XmlDom *dom, const XMQNode *node, bool (*skip)(const XMQNode *node, void *data), void *data);
 size_t xml_node_num_children(const XMQNode *node);
 /** Compare document order: <0 a before b, 0 same, >0 a after b. Nodes in different trees compare by address. */
 int xml_node_compare_order(const XMQNode *a, const XMQNode *b);
