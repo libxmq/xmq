@@ -847,3 +847,13 @@ Our own code in `imp/ixml/glr` replaces the LL(*) interpreter and the Earley par
 
 The package is `org.libxmq.imp.xml.xslt30`, one class per C part, compared with C by the W3C suite. The element table is written by a script
 from `xml_xslt30.h`. The same limit of 2500 calls as in C, XPDY0130 when the stack ends before. No public Java api yet.
+
+## D166 2026-12-31 Nothing reads or writes files unless it is permitted
+
+Stylesheets, XPath 3.1 expressions and schemas get no files and no environment variables without `--permit-reading-files`, `--permit-writing-files`
+and `--permit-env-var`, or an `XMQPermissions` in the api. Include and import work beside the file itself. A loader or callback of the program is not checked.
+
+## D167 2026-12-31 The public api for XPath 3.1 and XSLT 3.0
+
+New functions, `xmqSelect3` and `Query.select3`, the others stay XPath 1.0. The result is a sequence of typed items, maps and arrays are the json elements
+of `:select3`. No getters for 3.1. Java gets one class `Xslt` for both versions, like `XMQXslt` in C.
