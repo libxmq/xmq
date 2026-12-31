@@ -5018,6 +5018,7 @@ public final class Xsd10Parse
            loader): the native loader replaces xmlResourceLoader, keep using it for
            the imports/includes of the nested documents. */
         newpctxt.resource_loader = pctxt.resource_loader;
+        newpctxt.may_read = pctxt.may_read;
         newpctxt.resource_ctxt = pctxt.resource_ctxt;
 
         res = parseNewDocWithContext(newpctxt, schema, bucket);

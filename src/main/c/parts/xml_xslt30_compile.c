@@ -1872,6 +1872,7 @@ Xslt30Stylesheet *xml_xslt30_compile(XmlDom *dom, const Xslt30Settings *settings
         Xp3Settings with = *c->plain;
         with.transform = xml_xslt30_fn_transform;
         with.transform_data = transformer;
+        with.permissions = c->settings->permissions;
         s->ctx = xp3_ctx_new(&with, &c->host);
         if (!s->ctx) xml_xslt30_raise(c, NULL, "XTDE0000", "out of memory");
         xml_xslt30_read_modules(c, dom);

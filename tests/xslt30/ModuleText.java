@@ -589,7 +589,7 @@ public class ModuleText
     static XmlDocument loadPath(String path, String[] message) throws IOException
     {
         Path p = Path.of(path);
-        XmlDocument dom = Xslt30Module.loadFile("file://" + (Files.exists(p) ? p.toRealPath().toString() : path), message);
+        XmlDocument dom = Xslt30Module.loadFile("file://" + (Files.exists(p) ? p.toRealPath().toString() : path), null, org.libxmq.imp.xml.FilePermissions.Kind.INCLUDE, message);
         if (dom != null) XmlDomApi.domSetUrl(dom, path);
         return dom;
     }

@@ -242,10 +242,11 @@ There are no language tailorings yet: every `lang` sorts like the root collation
 
 [doc](https://www.w3.org/TR/xpath-functions-31/#func-doc), `collection`,
 `unparsed-text`, `unparsed-text-lines` and `parse-xml` read local files. A relative path
-is resolved against the current directory.
+is resolved against the current directory. Only the files in the directories of `--permit-reading-files=DIR:DIR`, and
+below them, can be read. In the same way `environment-variable` needs `--permit-env-var=NAME,NAME`.
 
 ```
-$ xmq -i r :select3 'unparsed-text-lines("books.xmq")[2]' :to-text
+$ xmq --permit-reading-files=. -i r :select3 'unparsed-text-lines("books.xmq")[2]' :to-text
     book(id = b1 year = 1954) {
 ```
 

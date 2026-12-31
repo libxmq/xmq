@@ -57,6 +57,7 @@
    carry the code of the specification, eg XPTY0004. */
 
 #ifndef BUILDING_DIST_XMQ
+#include"permissions.h"
 #include"xml_dom.h"
 #include"xml_xpath.h"
 #include"xml_xpath31_format.h"
@@ -212,6 +213,8 @@ typedef struct Xp3Settings
     const char *default_element_namespace;
     /** Only the prefix xml is predeclared, as in a stylesheet. */
     bool no_predeclared;
+    /** The files and environment variables that can be read, NULL for all (permissions.h). */
+    XMQPermissions *permissions;
     /** The variables and functions of the host, NULL for none, not used by xp3_evaluate. */
     const struct Xp3Names *names;
     /** fn:transform: run the transformation of the options (a map, item 0 of options) and return
@@ -328,6 +331,8 @@ void xp3_expr_free(Xp3Expr *e);
 /** A context, host may be NULL. The settings and the host must live as long as the context. */
 Xp3Ctx *xp3_ctx_new(const Xp3Settings *settings, const Xp3Host *host);
 void xp3_ctx_free(Xp3Ctx *c);
+/** The permissions of the settings of the context. */
+XMQPermissions *xp3_ctx_permissions(const Xp3Ctx *c);
 
 /** Evaluate the expression, context may be NULL. Returns NULL and fills in error (which may be
     NULL). */

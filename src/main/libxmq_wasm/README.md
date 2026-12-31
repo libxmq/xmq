@@ -244,6 +244,15 @@ if (xmqParseFileWithType(doc, "cars.xml", null, XMQ_CONTENT_DETECT, 0) !== XMQ_O
 const { xslt } = xmqCompileXslt(stylesheet, null); // xsl:import reads the files next to it
 ```
 
+Nothing else is read or written by a stylesheet or a schema unless it is permitted:
+
+```js
+const { permissions } = xmqNewPermissions();
+xmqPermitReading(permissions, "data");             // this directory and below it
+xmqPermitWriting(permissions, "out");
+const { xslt } = xmqCompileXslt(stylesheet, { permissions });
+```
+
 A browser has no file system: those functions find no files there. Read or fetch the
 contents yourself, use the buffer functions, eg `xmqParseBufferWithType`, and give
 xslt and xsd a `loader` that returns a parsed document for a uri (a loader must be

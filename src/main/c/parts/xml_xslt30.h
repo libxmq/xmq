@@ -511,6 +511,8 @@ typedef struct Xslt30Settings
     /** The packages that xsl:use-package can use, the caller owns them. */
     XmlDom *const *packages;
     size_t num_packages;
+    /** The files that can be read, NULL for all (permissions.h). */
+    XMQPermissions *permissions;
     size_t transform_depth;            // The number of calls of fn:transform around the compile.
 } Xslt30Settings;
 
@@ -763,7 +765,7 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
     there is none. bad_range is set when the range is not a range of versions. */
 XmlDom *xml_xslt30_package_by_name(XmlDom *const *packages, size_t num, const char *name, const char *range, bool *bad_range);
 /** Read the module of a file: URI as xml or xmq, NULL and a message when it cannot. */
-XmlDom *xml_xslt30_load_file(const char *uri, char *message, size_t size);
+XmlDom *xml_xslt30_load_file(const char *uri, XMQPermissions *permissions, XmqReadKind kind, char *message, size_t size);
 
 typedef struct Xslt30Run Xslt30Run;
 struct Xslt30Call;

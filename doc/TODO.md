@@ -12,65 +12,6 @@ not yet implemented on Windows." (C, `cli_sign_temp` and `cli_sign_run` in
 xmq doc.xmq :sign //part --key=key.pem :to-xml
 ```
 
-## Safe by default: --permit-reading-files=DIR:DIR and --permit-writing-files=DIR:DIR, --permit-env-var=FOO,BAR
-
-A stylesheet or an XPath 3.1 expression can read any file that the user can read, and put it in the output, and a stylesheet can
-write files. `xmq` and `xmqj` should not permit that unless the command line says so, since a stylesheet can come from someone else:
-
-```sh
-echo '<s>hello</s>' > secret.xml; echo '<a/>' > in.xml
-cat > t.xslq <<'E'
-xsl:stylesheet(version = 1.0 xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
-{
-    xsl:template(match = /) { r { xsl:value-of(select = "document('secret.xml')") } }
-}
-E
-xmq in.xml :transform t.xslq :to-xml                            # <r>hello</r>, also with version = 3.0
-xmq in.xml :select3 "unparsed-text('secret.xml')" :to-text      # <s>hello</s>
-cat > w.xslq <<'E'
-xsl:stylesheet(version = 3.0 xmlns:xsl = http://www.w3.org/1999/XSL/Transform)
-{
-    xsl:template(match = /) { r xsl:result-document(href = ../outside.xml) { w } }
-}
-E
-xmq in.xml :transform w.xslq :to-xml                            # writes ../outside.xml
-```
-
-Add two options for files, each with a list of directories separated by `:`. A file in one of them, or below it, is permitted:
-
-```sh
-xmq --permit-reading-files=.:/usr/share/xml --permit-writing-files=out in.xml :transform t.xslq :to-xml
-```
-
-- `--permit-reading-files=`: all reading by a stylesheet, an XPath 3.1 expression (`:select3`, `:delete3`, `:replace3`, `:for-each3`) or
-  a schema: `document()`, `doc()`, `collection()`, `unparsed-text()`, `json-doc()`, `xsl:source-document`, `xsl:merge-source`,
-  `fn:transform`..., and also `xsl:include`, `xsl:import`, `xs:include` and `xs:import`.
-- `--permit-writing-files=`: `xsl:result-document` (3.0) and `xsl:document` (1.1). `--output-dir=DIR` permits writing in DIR and below
-  it too.
-
-The separator is `;` on Windows, as in `PATH`, since `C:\dir` has a `:`.
-
-Without the options nothing of this works, with one exception: `xsl:include` and `xsl:import` can read the files in the same directory
-as the stylesheet named on the command line, and `xs:include` and `xs:import` those in the same directory as the schema, but not
-those in the directories below it. `document()` and the other functions cannot read there. A stylesheet or schema from stdin has no
-such directory. The error names the file and the option.
-
-Files named on the command line (the input, the stylesheet, the schema, `--package=`, `NAME@=FILE`, `:save-to`) and the named
-documents (`xmq:NAME`) are always permitted.
-
-Environment variables can hold secrets, and `xmq in.xml :select3 "environment-variable('HOME')" :to-text` prints one today. A third
-option, `--permit-env-var=FOO,BAR`, names those that `environment-variable()` can read, in stylesheets and XPath 3.1 expressions.
-Without it there are none: `environment-variable()` gives the empty sequence, as for a variable that is not set, with a warning that
-names the option, and `available-environment-variables()` gives only the permitted ones. What `xmq` itself reads, eg `TZ`, is not
-affected.
-
-The path must be compared after `..` and symbolic links are resolved, else `out/../../x` or a link leads out of the directory. For a
-new file that is the path of its directory, before missing directories are made. `/a/b` does not permit `/a/bc`.
-
-The check must be in the engines, C and Java, since `unparsed-text()` and `json-doc()` open the file themselves and not through
-the loader. The public apis need the same settings, also with nothing permitted by default. This changes how existing commands work, so
-the help, the man page, the tutorials and the tests that read or write files must be updated.
-
 ## - for stdin in every place that takes a file
 
 `-` means stdin for the input, and by convention (POSIX, guideline 13) for any file argument, as in `diff a.txt -` and `grep -f -`.

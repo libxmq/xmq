@@ -140,9 +140,18 @@ function settings(x, io, o, xsd)
     };
 }
 
+// The default loaders can read and write every file.
+function files(x)
+{
+    const permissions = x.xmqNewPermissions().permissions;
+    x.xmqPermitReading(permissions, "/");
+    x.xmqPermitWriting(permissions, "/");
+    return { permissions };
+}
+
 function transform(x, io, o, stylesheet, doc)
 {
-    const rx = x.xmqCompileXslt(stylesheet, useFiles ? null : settings(x, io, o, false));
+    const rx = x.xmqCompileXslt(stylesheet, useFiles ? files(x) : settings(x, io, o, false));
     putStatus(o, "compile", rx.rc);
     if (rx.rc !== x.XMQ_OK)
     {
@@ -240,7 +249,7 @@ function caseXsd(x, io, o, f)
         else if (!xml.ok) putError(x, o, xml.doc);
         else
         {
-            const rs = x.xmqCompileXsd(xsd.doc, useFiles ? null : settings(x, io, o, true));
+            const rs = x.xmqCompileXsd(xsd.doc, useFiles ? files(x) : settings(x, io, o, true));
             putStatus(o, "compile", rs.rc);
             if (rs.rc !== x.XMQ_OK) putError(x, o, xsd.doc);
             else

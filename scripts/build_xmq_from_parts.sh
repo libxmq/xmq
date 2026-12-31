@@ -139,6 +139,7 @@ do_part ixml
 do_part json
 do_part yaml
 do_part membuffer
+do_part permissions
 do_part stack
 do_part text
 do_part lang

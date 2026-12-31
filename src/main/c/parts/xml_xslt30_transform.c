@@ -161,8 +161,9 @@ static bool x30t_params(X30tCall *t, const char *name, const Xp3Value *v, bool t
 static XmlDom *x30t_read(X30tCall *t, const Xslt30Settings *settings, const char *uri)
 {
     char message[256] = "it cannot be read";
-    XmlDom *dom = settings && settings->loader ? settings->loader(settings->loader_user_data, uri)
-                                               : xml_xslt30_load_file(uri, message, sizeof(message));
+    bool loads = settings && settings->loader && xmq_permissions_uses_loader(xp3_ctx_permissions(t->c), uri);
+    XmlDom *dom = loads ? settings->loader(settings->loader_user_data, uri)
+                                               : xml_xslt30_load_file(uri, xp3_ctx_permissions(t->c), XMQ_READ_DOCUMENT, message, sizeof(message));
     if (!dom)
     {
         char text[600];
@@ -437,6 +438,7 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
     k->settings.static_params = NULL;
     k->settings.num_static_params = 0;
     k->settings.transform_depth = depth;
+    k->settings.permissions = xp3_ctx_permissions(c);
     if (X30T_OPT("static-params"))
     {
         Xslt30Param *ps = NULL;
@@ -488,6 +490,7 @@ const Xp3Value *xml_xslt30_fn_transform(void *data, Xp3Ctx *c, const Xp3Value *o
     s->assertions = false;
     s->transform_depth = depth;
     s->caller = c;
+    s->xpath.permissions = xp3_ctx_permissions(c);
     const Xp3Value *v;
     if ((v = X30T_OPT("source-node")))
     {

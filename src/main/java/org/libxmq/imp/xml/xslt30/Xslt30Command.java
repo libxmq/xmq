@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import org.libxmq.imp.xml.FilePermissions;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlNode;
@@ -38,10 +39,12 @@ public final class Xslt30Command
 {
     private final Function<String, XmlDocument> loader; // null for files.
     private final Consumer<String> message;             // Gets the messages, each ends with a newline.
+    private final FilePermissions permissions;          // Never null.
     private Stylesheet style;
 
-    private Xslt30Command(Function<String, XmlDocument> loader, Consumer<String> message)
+    private Xslt30Command(Function<String, XmlDocument> loader, FilePermissions permissions, Consumer<String> message)
     {
+        this.permissions = permissions.copy();
         this.loader = loader;
         this.message = message;
     }
@@ -51,15 +54,20 @@ public final class Xslt30Command
      * @param stylesheet The stylesheet, its url is the base of its relative uris.
      * @param packages The packages that xsl:use-package can use, found by their names.
      * @param loader Reads the modules and the documents by their uris, null for files.
+     * @param permissions What the stylesheet can read and write, it is copied.
      * @param message Gets the messages of the compile and of the transforms.
      * @return The stylesheet, or null after a message.
      */
     // xmq_compile_xslt30
     public static Xslt30Command compile(XmlDocument stylesheet, List<XmlDocument> packages,
-                                        Function<String, XmlDocument> loader, Consumer<String> message)
+                                        Function<String, XmlDocument> loader, FilePermissions permissions,
+                                        Consumer<String> message)
     {
-        Xslt30Command x = new Xslt30Command(loader, message);
+        Xslt30Command x = new Xslt30Command(loader, permissions, message);
+        x.permissions.addNamed(stylesheet.url());
+        for (XmlDocument p : packages) x.permissions.addNamed(p.url());
         Settings settings = new Settings();
+        settings.permissions = x.permissions;
         if (loader != null) settings.loader = loader::apply;
         settings.packages.addAll(packages);
         try
@@ -226,7 +234,7 @@ public final class Xslt30Command
     /** Serialize the results after the first one and store them. Nothing is stored when one cannot be
         serialized. Returns false after a message. */
     // xmq_xslt30_store
-    private boolean store(Run r, Result first)
+    private boolean store(Run r, Result first, String outputDir)
     {
         List<byte[]> texts = new ArrayList<>();
         List<String> files = new ArrayList<>();
@@ -250,6 +258,12 @@ public final class Xslt30Command
             }
             files.add(file);
         }
+        for (String file : files)
+        {
+            if (FilePermissions.permitsWriting(permissions, file, outputDir)) continue;
+            message.accept("error: cannot write " + file + " without --permit-writing-files or --output-dir\n");
+            return false;
+        }
         for (int i = 0; i < files.size(); i++)
         {
             String failed = write(files.get(i), texts.get(i));
@@ -272,6 +286,8 @@ public final class Xslt30Command
     {
         Start start = new Start();
         start.source = source;
+        permissions.setSource(source != null ? source.url() : null);
+        start.xpath.permissions = permissions;
         start.messages = new Xslt30.Messages()
         {
             // xmq_xslt30_message
@@ -294,6 +310,7 @@ public final class Xslt30Command
         // fn:transform reads its stylesheets through the loader too. The packages of the settings
         // are only kept during the compile.
         start.compile = new Settings();
+        start.compile.permissions = permissions;
         if (loader != null)
         {
             start.loader = loader::apply;
@@ -314,7 +331,7 @@ public final class Xslt30Command
         {
             Run r = Xslt30Run.run(style, start);
             XmlDocument result = resultDoc(r, r.results);
-            return store(r, r.results.next) ? result : null;
+            return store(r, r.results.next, outputDir) ? result : null;
         }
         catch (Xslt30Error e)
         {

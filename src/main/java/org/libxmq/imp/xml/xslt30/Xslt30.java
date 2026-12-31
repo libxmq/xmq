@@ -5,6 +5,7 @@ package org.libxmq.imp.xml.xslt30;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.libxmq.imp.xml.FilePermissions;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlNode;
 import org.libxmq.imp.xml.xpath31.XPath31;
@@ -370,6 +371,8 @@ public final class Xslt30
         /** The packages that xsl:use-package can use, they are not changed. */
         final List<XmlDocument> packages = new ArrayList<>();
         int transformDepth;        // The number of calls of fn:transform around the compile.
+        /** The files that can be read, null for all. */
+        FilePermissions permissions;
     }
 
     /** The id of a variable in an expression: a slot of the frame, or a number in globals. */

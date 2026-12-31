@@ -5,6 +5,7 @@ package org.libxmq.imp.xml.xpath31;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.libxmq.imp.xml.FilePermissions;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlNode;
@@ -95,6 +96,12 @@ public final class XPath31Query
         settings.baseUri = base_uri;
         settings.defaultCollation = collation;
         settings.defaultElementNamespace = element_namespace;
+    }
+
+    /** The files and environment variables that can be read, null for all. */
+    public void setPermissions(FilePermissions permissions)
+    {
+        settings.permissions = permissions;
     }
 
     /** What fn:transform does, without it the function is the error FOXT0004. */

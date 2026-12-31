@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.libxmq.imp.xml.FilePermissions;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlNode;
@@ -114,10 +115,11 @@ public final class Xslt30Transform implements XPath31.Transform
 
     /** The document of the URI, read by the loader of the settings or from the file. */
     // x30t_read
-    private XmlDocument read(String uri)
+    private XmlDocument read(String uri, FilePermissions permissions)
     {
         String[] message = { "it cannot be read" };
-        XmlDocument dom = settings != null && settings.loader != null ? settings.loader.load(uri) : Xslt30Module.loadFile(uri, message);
+        boolean loads = settings != null && settings.loader != null && FilePermissions.usesLoader(permissions, uri);
+        XmlDocument dom = loads ? settings.loader.load(uri) : Xslt30Module.loadFile(uri, permissions, FilePermissions.Kind.DOCUMENT, message);
         if (dom != null) return dom;
         throw fail("FOXT0002", "the stylesheet " + XPath31.cutBytes(uri, 300) + " cannot be read: " + XPath31.cutBytes(message[0], 250));
     }
@@ -201,7 +203,7 @@ public final class Xslt30Transform implements XPath31.Transform
     };
 
     // x30t_stylesheet
-    private XmlDocument stylesheet(Options opt, String baseUri)
+    private XmlDocument stylesheet(Options opt, String baseUri, FilePermissions permissions)
     {
         String given = null;
         int count = 0;
@@ -222,7 +224,7 @@ public final class Xslt30Transform implements XPath31.Transform
             int[] error = new int[1];
             url = XmlUri.buildSafe(href, baseUri != null && !baseUri.isEmpty() ? baseUri : null, error);
             if (error[0] != 0 || url == null) throw fail("FOXT0002", "\"" + XPath31.cutBytes(href, 300) + "\" is not a URI");
-            dom = read(url);
+            dom = read(url, permissions);
             break;
         }
         case "stylesheet-node": case "package-node":
@@ -377,12 +379,17 @@ public final class Xslt30Transform implements XPath31.Transform
         }
 
         Settings with = settings(opt.get("static-params"), depth);
-        XmlDocument dom = stylesheet(opt, baseUri);
+        // The files that the caller can read.
+        FilePermissions permissions = XPath31Host.permissions(c);
+        with.permissions = permissions;
+        XmlDocument dom = stylesheet(opt, baseUri, permissions);
         Run run;
         try
         {
             Stylesheet s = Xslt30Compile.compile(dom, with);
-            run = Xslt30Run.run(s, start(opt, format, depth));
+            Start begin = start(opt, format, depth);
+            if (start == null) begin.xpath.permissions = permissions;
+            run = Xslt30Run.run(s, begin);
         }
         catch (Xslt30Error e)
         {

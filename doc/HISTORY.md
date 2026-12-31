@@ -947,3 +947,8 @@ messages and `xslt30` in `--features`. `make testcj` runs them too, with the com
 
 `doc/README_XSLT3.md`. `tests/test_tutorials.sh` runs the examples of both tutorials with `xmq` and `xmqj`. It found that `xmqj` printed
 the error of a stylesheet, schema or package with bad xmq syntax differently (fixed).
+
+## 2026-12-31 Safe by default
+
+Stylesheets, XPath 3.1 expressions and schemas read and write no files without `--permit-reading-files`, `--permit-writing-files` and
+`--permit-env-var`, in the C api `XMQPermissions` (`permissions.c`, `FilePermissions.java`). `tests/test_cmd_028_permissions.sh` tests both.

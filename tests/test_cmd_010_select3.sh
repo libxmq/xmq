@@ -60,7 +60,7 @@ printf '<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Tran
 case " $($PROG --features) " in
 *" xslt30 "*)
 check "transform" 0 '<n p="7">2</n>' \
-      $OUTPUT/doc.xml :select3 "transform(map{'stylesheet-location':'$OUTPUT/count.xslt','source-node':/,'stylesheet-params':map{QName('','p'):7}})?output" :to-xml
+      --permit-reading-files=$OUTPUT $OUTPUT/doc.xml :select3 "transform(map{'stylesheet-location':'$OUTPUT/count.xslt','source-node':/,'stylesheet-params':map{QName('','p'):7}})?output" :to-xml
 check "transform without a stylesheet" 1 'XPath error : FOXT0002 fn:transform needs one of stylesheet-location, stylesheet-node, stylesheet-text and package-name' \
       $OUTPUT/doc.xml :select3 'transform(map{})' :to-xml
 ;;

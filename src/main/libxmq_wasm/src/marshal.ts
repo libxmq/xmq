@@ -9,7 +9,7 @@ import {
     peekPtr, poke32, addFunction, removeFunction, catchCallback, streamDecoder,
 } from "./runtime.js";
 import {
-    XMQDoc, XMQNode, XMQOutputSettings, NamespaceAction,
+    XMQDoc, XMQNode, XMQOutputSettings, XMQPermissions, NamespaceAction,
     XMQ_NS_NONE, XMQ_NS_PARENT, XMQ_NS_HERE, XMQ_NS_ANCESTOR,
 } from "./types.js";
 
@@ -314,6 +314,8 @@ export interface XMQXsltSettings
     result_user_data?: unknown;
     /** The packages that xsl:use-package (XSLT 3.0) can use, they are only read by the compilation. */
     packages?: XMQDoc[] | null;
+    /** What the stylesheet can read and write, without it nothing. It is copied. */
+    permissions?: XMQPermissions | null;
 }
 
 /** The settings for compiling a schema, null functions give the defaults. */
@@ -323,6 +325,8 @@ export interface XMQXsdSettings
     loader_user_data?: unknown;
     message_callback?: XMQXsdMessageCallback | null;
     message_user_data?: unknown;
+    /** What the schema can read, without it nothing. It is copied. */
+    permissions?: XMQPermissions | null;
 }
 
 /** The settings struct in C memory, and how to keep its callbacks with the compiled result. @internal */
@@ -414,7 +418,8 @@ function xsltResultCallback(cb: XMQXsltResultCallback | null | undefined, ud: un
 
 function csettings(loader: number, message: number, result: number, a: number[], packages: XMQDoc[] = []): CSettings
 {
-    const p = calloc(32, a);
+    // The size of XMQXsltSettings, the larger struct.
+    const p = calloc(36, a);
     poke32(p, loader);
     poke32(p + 8, message);
     poke32(p + 16, result);
@@ -446,7 +451,9 @@ export function settingsXslt(s: XMQXsltSettings | null, a: number[]): CSettings
     const loader = s.loader ? loaderFunction(s.loader, s.loader_user_data) : 0;
     const message = xsltMessageCallback(s.message_callback, s.message_user_data);
     const result = xsltResultCallback(s.result_callback, s.result_user_data);
-    return csettings(loader, message, result, a, s.packages ?? []);
+    const c = csettings(loader, message, result, a, s.packages ?? []);
+    if (s.permissions) poke32(c.p + 32, ptr(s.permissions, XMQPermissions, "the permissions"));
+    return c;
 }
 
 /** struct XMQXsdSettings, its callbacks live as long as the compiled schema. @internal */
@@ -455,5 +462,7 @@ export function settingsXsd(s: XMQXsdSettings | null, a: number[]): CSettings
     if (s === null || s === undefined) return NO_SETTINGS;
     const loader = s.loader ? loaderFunction(s.loader, s.loader_user_data) : 0;
     const message = xsdMessageCallback(s.message_callback ?? null, s.message_user_data);
-    return csettings(loader, message, 0, a);
+    const c = csettings(loader, message, 0, a);
+    if (s.permissions) poke32(c.p + 16, ptr(s.permissions, XMQPermissions, "the permissions"));
+    return c;
 }

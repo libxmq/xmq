@@ -121,7 +121,7 @@ static XMQDoc *cli_copy_doc(XMQDoc *doc)
 }
 
 /** The loader of the stylesheets when there are named documents: xmq:NAME is a copy of the
-    named document, other uris are files, read as the library reads them without a loader. */
+    named document. The library reads the other uris itself, only this prefix uses the loader. */
 static XMQDoc *cli_xslt_loader(void *user_data, const char *uri)
 {
     struct XMQCliEnvironment *env = (struct XMQCliEnvironment*)user_data;
@@ -135,31 +135,7 @@ static XMQDoc *cli_xslt_loader(void *user_data, const char *uri)
         }
         return cli_copy_doc(named);
     }
-    const char *path = uri;
-    if (!strncmp(path, "file://", 7))
-    {
-        path += 7;
-        if (!strncmp(path, "localhost/", 10)) path += 9;
-    }
-    // An uri reference with %XX escapes is a file name once unescaped.
-    char *unescaped = NULL;
-    if (!strchr(path, ':') && strchr(path, '%'))
-    {
-        FILE *f = fopen(path, "rb");
-        if (f) fclose(f);
-        else unescaped = xml_uri_unescape_string(path, -1, NULL);
-    }
-    XMQDoc *doq = cli_new_doc();
-    bool ok = xmqParseFileWithType(doq, unescaped ? unescaped : path, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE) == XMQ_OK;
-    free(unescaped);
-    if (!ok)
-    {
-        const char *error = xmqDocError(doq);
-        if (error) fputs(error, stderr);
-        xmqFreeDoc(doq);
-        return NULL;
-    }
-    return doq;
+    return NULL;
 }
 
 static XMQOutputSettings *cli_new_output_settings()
@@ -437,6 +413,7 @@ struct XMQCliEnvironment
     bool bg_forced;
     bool truecolor;
     const char *use_id;
+    XMQPermissions *permissions; // --permit-reading-files, --permit-writing-files and --permit-env-var.
     const char *default_collation; // --default-collation=URI, the default collation of select3.
     const char *default_element_namespace; // --default-element-namespace=URI, NULL when not given.
     char *out_start; // Points to generated output: xml/xmq/htmq/html/json/text
@@ -1792,6 +1769,7 @@ bool handle_option(const char *arg, bool is_option, XMQCliCommand *command)
             memset(&settings, 0, sizeof(settings));
             settings.message_callback = cli_xsd_parse_message;
             settings.message_user_data = (void*)arg;
+            settings.permissions = command->env->permissions;
             XMQXsd *xsd = NULL;
             if (xmqCompileXsd(doq, &settings, &xsd) == XMQ_ERROR_EXCLUDED_FROM_BUILD)
             {
@@ -2284,6 +2262,32 @@ const char *lookup_theme_spec()
     return getenv("XMQ_THEME");
 }
 
+// The separator of the directories in an option, the same as in PATH.
+#ifdef PLATFORM_WINAPI
+#define CLI_PATH_SEPARATOR ';'
+#else
+#define CLI_PATH_SEPARATOR ':'
+#endif
+
+/** Permit every part of the list, an empty part is nothing. */
+static bool cli_permit(XMQCliCommand *command, XMQStatus (*permit)(XMQPermissions*, const char*), const char *list, char separator)
+{
+    while (*list)
+    {
+        const char *end = strchr(list, separator);
+        size_t n = end ? (size_t)(end - list) : strlen(list);
+        char *part = strndup(list, n);
+        if (n && permit(command->env->permissions, part) != XMQ_OK)
+        {
+            fprintf(stderr, "xmq: out of memory\n");
+            exit(1);
+        }
+        free(part);
+        list += end ? n + 1 : n;
+    }
+    return true;
+}
+
 bool handle_global_option(const char *arg, XMQCliCommand *command)
 {
     debug_("xmq=", "option %s", arg);
@@ -2544,6 +2548,9 @@ bool handle_global_option(const char *arg, XMQCliCommand *command)
         return true;
     }
 
+    if (!strncmp(arg, "--permit-reading-files=", 23)) return cli_permit(command, xmqPermitReading, arg + 23, CLI_PATH_SEPARATOR);
+    if (!strncmp(arg, "--permit-writing-files=", 23)) return cli_permit(command, xmqPermitWriting, arg + 23, CLI_PATH_SEPARATOR);
+    if (!strncmp(arg, "--permit-env-var=", 17)) return cli_permit(command, xmqPermitEnvVar, arg + 17, ',');
     if (!strncmp(arg, "--default-collation=", 20))
     {
         // Every command that evaluates XPath 3.1 uses it, unsupported is FOCH0002 there.
@@ -4976,6 +4983,8 @@ static Xp3Result *cli_xpath3(XMQCliCommand *command, bool maps_as_elements)
     settings.default_element_namespace = cli_default_element_namespace(command, doc);
     // fn:transform reads the stylesheets from files.
     settings.transform = xml_xslt30_fn_transform;
+    settings.permissions = command->env->permissions;
+    xmq_permissions_set_source(settings.permissions, xmqGetDocSourceName(command->env->doc));
 
     // NAME:=EXPR, NAME=VALUE and NAME@=FILE (--param, --stringparam and --docparam) bind the
     // external variables $NAME (D89, D154), NAME is local or prefix:local with a prefix declared
@@ -7597,7 +7606,9 @@ static void cli_compile_xslt(XMQCliCommand *command, XMQDoc **named, size_t num_
     {
         settings.loader = cli_xslt_loader;
         settings.loader_user_data = command->env;
+        xmq_permissions_set_loader_prefix(command->env->permissions, "xmq:");
     }
+    settings.permissions = command->env->permissions;
     XMQStatus status = xmqCompileXslt(command->xslt_doq, &settings, &xslt);
     free(packages);
     if (status == XMQ_ERROR_EXCLUDED_FROM_BUILD)
@@ -8955,6 +8966,8 @@ bool has_log_xmq(int argc, const char **argv)
 static void free_all_cli_commands(XMQCliCommand *load_command)
 {
     XMQCliCommand *c = load_command;
+    xmqFreePermissions(load_command->env->permissions);
+    load_command->env->permissions = NULL;
     while (c)
     {
         XMQCliCommand *tmp = c;
@@ -9015,6 +9028,7 @@ int main(int argc, const char **argv)
 
     XMQCliEnvironment env;
     memset(&env, 0, sizeof(env));
+    if (xmqNewPermissions(&env.permissions) != XMQ_OK) return 1;
 
     // Check if can find the best background setting for this terminal. mono/dark/light
     lookup_bg(&env.use_color, &env.bg_dark_mode, &env.bg_forced);

@@ -31,6 +31,7 @@ import org.libxmq.imp.xml.XmlSave;
 import org.libxmq.imp.xml.XmlText;
 import org.libxmq.imp.xml.XmlTrim;
 import org.libxmq.imp.xml.xpath31.XPath31Error;
+import org.libxmq.imp.xml.FilePermissions;
 import org.libxmq.imp.xml.xpath31.XPath31Query;
 import static org.libxmq.imp.xml.XmlDomApi.*;
 
@@ -84,6 +85,8 @@ final class Cli
         // One of xslt (version 1.0) and xslt30 (version 2.0 and later) is set.
         org.libxmq.imp.xml.libxslt1.Stylesheet xslt;
         org.libxmq.imp.xml.xslt30.Xslt30Command xslt30;
+        /** What xslt can read and write. */
+        FilePermissions xslt_permissions;
         final java.util.LinkedHashMap<String, String> xslt_params = new java.util.LinkedHashMap<>();
         // The documents of the parameters NAME@=FILE of the XPath 3.1 commands, by their uri xmq-param:NAME.
         final java.util.LinkedHashMap<String, XmlDocument> param_docs = new java.util.LinkedHashMap<>();
@@ -125,6 +128,8 @@ final class Cli
     boolean check_cli;       // --check-cli, stop after the command line is checked and prepared.
     /** --default-element-namespace=URI, null when not given (D95, D96). */
     String default_element_namespace;
+    /** --permit-reading-files, --permit-writing-files and --permit-env-var. */
+    final FilePermissions permissions = new FilePermissions();
     /** --default-collation=URI of the XPath 3.1 commands, null when not given. */
     String default_collation;
     /** An ixml input was rejected, the failure document was output and xmq exits with 1. */
@@ -400,6 +405,9 @@ final class Cli
         // Logging and things that do not change the result.
         case "debug", "verbose", "trace", "log-xmq", "progress", "yes", "force-download" -> { }
         case "ixml-all-parses" -> ixml_all_parses = true;
+        case "permit-reading-files" -> permit(value, java.io.File.pathSeparatorChar, permissions::permitReading);
+        case "permit-writing-files" -> permit(value, java.io.File.pathSeparatorChar, permissions::permitWriting);
+        case "permit-env-var" -> permit(value, ',', permissions::permitEnvVar);
         case "default-collation" -> default_collation = value;
         case "default-element-namespace" -> default_element_namespace = value == null ? "" : value;
         case "ixml-fail-silent" -> ixml_fail_silent = true;
@@ -417,6 +425,12 @@ final class Cli
         default -> throw fail("xmq: unrecognized global option: '" + optionString(name, value)
                               + "'\nTry 'xmq --help' for more information");
         }
+    }
+
+    /** Permit every part of the list, an empty part is nothing. */
+    private static void permit(String list, char separator, java.util.function.Consumer<String> permit)
+    {
+        for (String part : list.split(java.util.regex.Pattern.quote(String.valueOf(separator)))) if (!part.isEmpty()) permit.accept(part);
     }
 
     void grammar(String g) throws Exit
@@ -1386,7 +1400,7 @@ final class Cli
                 return false;
             }
             c.xsd_name = arg;
-            c.xsd = Validate.compile(doq, Cli::xsdParseMessage, arg);
+            c.xsd = Validate.compile(doq, permissions, Cli::xsdParseMessage, arg);
             return true;
         }
         return false;
@@ -1617,29 +1631,32 @@ final class Cli
         List<XmlDocument> packages = new ArrayList<>(c.packages);
         packages.addAll(named_packages);
         java.util.function.Function<String, XmlDocument> named = uses_names ? this::namedCopy : null;
+        // The engine reads the files, the loader only the documents xmq:NAME.
+        if (named != null) permissions.setLoaderPrefix("xmq:");
         if (isLaterXslt(src))
         {
-            // Without names the engine reads the files, else its documents can be xmq:NAME.
             c.xslt30 = org.libxmq.imp.xml.xslt30.Xslt30Command.compile(src, packages,
-                named == null ? null : uri -> loadUri(named, null, uri, org.libxmq.imp.xml.libxslt1.Settings.LOAD_STYLESHEET),
+                named == null ? null : uri -> namedLoaded(named.apply(uri.substring(4)), uri), permissions,
                 m -> System.err.print(m));
             return c.xslt30 != null;
         }
-        c.xslt = compileXslt1(src, named);
+        c.xslt_permissions = permissions.copy();
+        c.xslt_permissions.addNamed(src.url());
+        c.xslt = compileXslt1(src, named, c.xslt_permissions);
         if (c.xslt == null) return false;
         if (!packages.isEmpty()) throw fail("xmq: --package needs a stylesheet of version 2.0 or later");
         return true;
     }
 
     /** The document of an uri in a stylesheet, those of xmq:NAME come from named, which can be null. */
-    static XmlDocument loadUri(java.util.function.Function<String, XmlDocument> named, org.libxmq.imp.xml.libxslt1.Stylesheet style, String uri, int type)
+    static XmlDocument loadUri(java.util.function.Function<String, XmlDocument> named, org.libxmq.imp.xml.libxslt1.Stylesheet style, FilePermissions permissions, String uri, int type)
     {
         return named != null && uri != null && uri.startsWith("xmq:")
-            ? namedLoaded(named.apply(uri.substring(4)), uri) : xsltLoader(style, uri, type);
+            ? namedLoaded(named.apply(uri.substring(4)), uri) : xsltLoader(style, permissions, uri, type);
     }
 
     /** Like xmqCompileXslt(stylesheet, settings) in the C version for the version 1.0. */
-    static org.libxmq.imp.xml.libxslt1.Stylesheet compileXslt1(XmlDocument src, java.util.function.Function<String, XmlDocument> named)
+    static org.libxmq.imp.xml.libxslt1.Stylesheet compileXslt1(XmlDocument src, java.util.function.Function<String, XmlDocument> named, FilePermissions permissions)
     {
         // A copy of the stylesheet, the compiler changes it.
         XmlDocument dom = new XmlDocument();
@@ -1658,7 +1675,14 @@ final class Cli
         org.libxmq.imp.xml.libxslt1.Stylesheet[] style = new org.libxmq.imp.xml.libxslt1.Stylesheet[1];
         org.libxmq.imp.xml.libxslt1.Settings settings = new org.libxmq.imp.xml.libxslt1.Settings();
         settings.message_callback = m -> System.err.print(m);
-        settings.loader = (uri, type) -> loadUri(named, style[0], uri, type);
+        settings.loader = (uri, type) -> loadUri(named, style[0], permissions, uri, type);
+        // xmq_xslt_may_write
+        settings.may_write = file ->
+        {
+            if (FilePermissions.permitsWriting(permissions, file, null)) return true;
+            System.err.print("xmq: " + file + " cannot be written without --permit-writing-files\n");
+            return false;
+        };
         style[0] = org.libxmq.imp.xml.libxslt1.Xslt.compile(dom, settings);
         return style[0];
     }
@@ -1671,7 +1695,7 @@ final class Cli
     }
 
     /** Like xmq_xslt_loader in the C version. */
-    static XmlDocument xsltLoader(org.libxmq.imp.xml.libxslt1.Stylesheet style, String uri, int type)
+    static XmlDocument xsltLoader(org.libxmq.imp.xml.libxslt1.Stylesheet style, FilePermissions permissions, String uri, int type)
     {
         // document('') of a stylesheet without url: the stylesheet itself.
         if (type == org.libxmq.imp.xml.libxslt1.Settings.LOAD_DOCUMENT && (uri == null || uri.isEmpty()) && style != null)
@@ -1689,6 +1713,12 @@ final class Cli
         {
             String u = org.libxmq.imp.xml.XmlUri.unescapeString(path, -1);
             if (u != null) path = u;
+        }
+        FilePermissions.Kind kind = type == org.libxmq.imp.xml.libxslt1.Settings.LOAD_DOCUMENT ? FilePermissions.Kind.DOCUMENT : FilePermissions.Kind.INCLUDE;
+        if (!FilePermissions.permitsReading(permissions, kind, path))
+        {
+            System.err.print("xmq: " + path + " cannot be read without --permit-reading-files\n");
+            return null;
         }
         String[] error = new String[1];
         XmlDocument d = loadForXslt(path, null, error);
@@ -1728,7 +1758,10 @@ final class Cli
         // are resolved against the current directory.
         String url = doc.url();
         doc.setUrl(null);
+        c.xslt_permissions.setSource(source);
         XmlDocument result = org.libxmq.imp.xml.libxslt1.Transform.applyStylesheet(c.xslt, doc, params.length == 0 ? null : params, null);
+        // In XSLT 1.0 a document that cannot be read is only a warning, but a refused file is an error.
+        if (c.xslt_permissions.takeRefused()) result = null;
         doc.setUrl(url);
         // A transform that fails, eg xsl:message(terminate=yes) or a dynamic error, has printed
         // its messages already; it stops the commands with the exit code 1.
@@ -1973,6 +2006,8 @@ final class Cli
         q.mapsAsElements = maps_as_elements;
         // fn:transform reads the stylesheets from files.
         q.setTransform(org.libxmq.imp.xml.xslt30.Xslt30Transform.FROM_FILES);
+        q.setPermissions(permissions);
+        permissions.setSource(source);
         java.util.Map<String, String> prefixes = new java.util.HashMap<>();
         if (doc.rootElement() != null)
         {

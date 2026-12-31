@@ -5365,6 +5365,8 @@ int xml_xsd10_parse_new_doc(XmlXsd10ParserCtxt *pctxt,
        the imports/includes of the nested documents. */
     newpctxt->resourceLoader = pctxt->resourceLoader;
     newpctxt->resourceCtxt = pctxt->resourceCtxt;
+    newpctxt->mayRead = pctxt->mayRead;
+    newpctxt->mayReadCtxt = pctxt->mayReadCtxt;
 
 
 

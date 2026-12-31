@@ -69,6 +69,9 @@ typedef struct
     /** NULL reads files and parses them with entities expanded, like libxslt XSLT_PARSE_OPTIONS. */
     XmlLibxslt1Loader loader;
     void *loader_user_data;
+    /** Whether xsl:document can write the file, it tells why not. NULL when it can write every file. */
+    bool (*may_write)(void *user_data, const char *file);
+    void *may_write_user_data;
 } XmlLibxslt1Settings;
 
 /** The default loader: read the file (a file: url or a path) and parse it as xml. */

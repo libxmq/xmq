@@ -78,6 +78,8 @@ public final class Settings
     public MessageCallback message_callback;
     /** null reads files and parses them with entities expanded, like libxslt XSLT_PARSE_OPTIONS. */
     public Loader loader;
+    /** Whether xsl:document can write the file, it tells why not. null when it can write every file. */
+    public java.util.function.Predicate<String> may_write;
 
     /** The default settings (xml_libxslt1_settings_default). */
     public Settings()

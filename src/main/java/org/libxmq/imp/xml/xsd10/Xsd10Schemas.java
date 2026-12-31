@@ -2125,6 +2125,15 @@ public final class Xsd10Schemas
         return dom;
     }
 
+    // xsd10_schemas_path
+    /* The path of a file: url, or the path as it is. */
+    private static String path(String uri)
+    {
+        if (!uri.startsWith("file://")) return uri;
+        uri = uri.substring(7);
+        return uri.startsWith("localhost/") ? uri.substring(9) : uri;
+    }
+
     // xsd10_schemas_load_file
     /* Load uri like xmlCtxtReadFile with XML_PARSE_NOENT. not_located[0] is 1 if the file could not be read. */
     private static XmlDocument loadFile(String uri, LoadReport rep, int[] not_located)
@@ -2135,11 +2144,7 @@ public final class Xsd10Schemas
 
         if (not_located != null) not_located[0] = 0;
         if (uri == null) return null;
-        if (path.startsWith("file://"))
-        {
-            path = path.substring(7);
-            if (path.startsWith("localhost/")) path = path.substring(9);
-        }
+        path = path(uri);
         int[] read_failed = { 0 };
         String[] errno = { null };
         buf = readFile(path, errno, read_failed);
@@ -2220,6 +2225,16 @@ public final class Xsd10Schemas
             if ((dom == null) && (not_located != null)) not_located[0] = 1;
             if ((dom != null) && (domUrl(dom) == null)) domSetUrl(dom, url);
             return dom;
+        }
+        if ((pctxt != null) && (pctxt.may_read != null))
+        {
+            String path = path(url);
+            /* Something that does not exist is reported as such. */
+            if (new java.io.File(path).exists() && !pctxt.may_read.test(path))
+            {
+                if (not_located != null) not_located[0] = 1;
+                return null;
+            }
         }
         rep.serror = pctxt != null ? pctxt.serror : null;
         rep.data = pctxt != null ? pctxt.err_ctxt : null;
@@ -5132,6 +5147,12 @@ public final class Xsd10Schemas
         if (ctx != null)
             ctx[0] = ctxt.err_ctxt;
         return 0;
+    }
+
+    /** Check the files before they are read during the parse of the schema (xml_xsd10_set_may_read). */
+    public static void setMayRead(Xsd10ParserCtxt ctxt, java.util.function.Predicate<String> may_read)
+    {
+        ctxt.may_read = may_read;
     }
 
     // xml_xsd10_set_resource_loader

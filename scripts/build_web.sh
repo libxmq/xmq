@@ -253,7 +253,7 @@ $XMQ web/ixml.htmq \
      :replace-entity NAV --with-file=web/resources/nav.htmq \
      :to-html > build/web/ixml.html
 
-$XMQ web/resources/languages.xmq :transform web/resources/genlanguages.xslq date="$TODAY" nav="$PWD/web/resources/nav.htmq" :to-html > build/web/languages.html
+$XMQ --permit-reading-files=web/resources web/resources/languages.xmq :transform web/resources/genlanguages.xslq date="$TODAY" nav="$PWD/web/resources/nav.htmq" :to-html > build/web/languages.html
 
 # The library page, one row per grammar/stylesheet name, with the files rendered as html.
 rm -rf build/web/library-src
@@ -266,7 +266,7 @@ do
     esac
 done
 cp web/resources/genlibrary.xslq build/web/resources/genlibrary.xslq
-$XMQ library/index.xmq :transform web/resources/genlibrary.xslq date="$TODAY" nav="$PWD/web/resources/nav.htmq" :to-html > build/web/library.html
+$XMQ --permit-reading-files=web/resources library/index.xmq :transform web/resources/genlibrary.xslq date="$TODAY" nav="$PWD/web/resources/nav.htmq" :to-html > build/web/library.html
 
 # The C examples, linked from the C api page, the sources rendered with ixml:lang/c-hilit.
 rm -rf build/web/examples

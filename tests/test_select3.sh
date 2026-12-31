@@ -54,12 +54,12 @@ do
     COUNT=$((COUNT+1))
     if [[ "$EXPECTED" == ERROR* ]]
     then
-        GOT=$("$PROG" "$INPUT" :select3 -- "$EXPR" :to-xmq --compact 2>&1 >/dev/null)
+        GOT=$("$PROG" --permit-reading-files=. --permit-env-var=TZ,XMQ_SELECT3_NO_SUCH_VARIABLE "$INPUT" :select3 -- "$EXPR" :to-xmq --compact 2>&1 >/dev/null)
         RC=$?
         GOT="ERROR $GOT"
         WANT_RC=1
     else
-        GOT=$("$PROG" "$INPUT" :select3 -- "$EXPR" :to-xmq --compact 2>&1)
+        GOT=$("$PROG" --permit-reading-files=. --permit-env-var=TZ,XMQ_SELECT3_NO_SUCH_VARIABLE "$INPUT" :select3 -- "$EXPR" :to-xmq --compact 2>&1)
         RC=$?
         WANT_RC=0
     fi

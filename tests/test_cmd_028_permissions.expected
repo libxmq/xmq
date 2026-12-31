@@ -1,0 +1,432 @@
+$ in.xml :transform doc1.0.xsl f=ok/d.xml :to-xml
+xmq: ok/d.xml cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc1.0.xsl f=ok/d.xml :to-xml
+<r>hello</r>
+rc=0
+$ in.xml :transform doc1.0.xsl f=d.xml :to-xml
+xmq: d.xml cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc1.0.xsl f=d.xml :to-xml
+xmq: d.xml cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform doc1.0.xsl f=in.xml :to-xml
+<r/>
+rc=0
+$ --permit-reading-files=ok in.xml :transform doc1.0.xsl f=in.xml :to-xml
+<r/>
+rc=0
+$ in.xml :transform doc1.0.xsl f=okay/d.xml :to-xml
+xmq: okay/d.xml cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc1.0.xsl f=okay/d.xml :to-xml
+xmq: okay/d.xml cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform doc1.0.xsl f=ok/link.xml :to-xml
+xmq: ok/link.xml cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc1.0.xsl f=ok/link.xml :to-xml
+xmq: ok/link.xml cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform doc1.0.xsl f=ok/../d.xml :to-xml
+xmq: ok/../d.xml cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc1.0.xsl f=ok/../d.xml :to-xml
+xmq: ok/../d.xml cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform doc1.0.xsl f=ok/nope.xml :to-xml
+xmq: ok/nope.xml cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc1.0.xsl f=ok/nope.xml :to-xml
+xmq: ok/nope.xml: No such file or directory
+<r/>
+rc=0
+$ in.xml :transform doc1.0.xsl f=okdirlink/d.xml :to-xml
+xmq: okdirlink/d.xml cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc1.0.xsl f=okdirlink/d.xml :to-xml
+xmq: okdirlink/d.xml cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform beside1.0.xsl :to-xml
+<i n="3"/>
+rc=0
+$ in.xml :transform below1.0.xsl :to-xml
+xmq: sub/inc.xsl cannot be read without --permit-reading-files
+compilation error: file below1.0.xsl line 1 element include
+xsl:include : unable to load sub/inc.xsl
+xmq: bad argument "below1.0.xsl" for command "transform"
+rc=1
+$ in.xml :transform up1.0.xsl :to-xml
+xmq: ../b/inc.xsl cannot be read without --permit-reading-files
+compilation error: file up1.0.xsl line 1 element import
+xsl:import : unable to load ../b/inc.xsl
+xmq: bad argument "up1.0.xsl" for command "transform"
+rc=1
+$ in.xml :transform self1.0.xsl :to-xml
+<r>4</r>
+rc=0
+$ in.xml --permit-reading-files=sub:../b :transform below1.0.xsl :to-xml
+<i n="3"/>
+rc=0
+$ --permit-reading-files=/nope:T/b in.xml :transform up1.0.xsl :to-xml
+<i n="3"/>
+rc=0
+$ :parse in.xml --as=q :transform beside1.0.xsl :to-xml
+<i n="3"/>
+rc=0
+$ :parse in.xml --as=q :transform doc1.0.xsl f=d.xml :to-xml
+xmq: d.xml cannot be read without --permit-reading-files
+rc=1
+$ :parse in.xml --as=q :transform doc1.0.xsl f=xmq:q :to-xml
+<r/>
+rc=0
+$ in.xml --permit-reading-files=/ :transform doc1.0.xsl f=d.xml :to-xml
+<r>hello</r>
+rc=0
+$ in.xml :transform doc1.0.xsl f=d.xml :to-xml --permit-reading-files=.
+xmq: --permit-reading-files=. must come before the first command
+rc=1
+$ in.xml :transform doc3.0.xsl f=ok/d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "ok/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc3.0.xsl f=ok/d.xml :to-xml
+<r>hello</r>
+rc=0
+$ in.xml :transform doc3.0.xsl f=d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "d.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc3.0.xsl f=d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform doc3.0.xsl f=in.xml :to-xml
+<r/>
+rc=0
+$ --permit-reading-files=ok in.xml :transform doc3.0.xsl f=in.xml :to-xml
+<r/>
+rc=0
+$ in.xml :transform doc3.0.xsl f=okay/d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "okay/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc3.0.xsl f=okay/d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "okay/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform doc3.0.xsl f=ok/link.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "ok/link.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc3.0.xsl f=ok/link.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "ok/link.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform doc3.0.xsl f=ok/../d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "ok/../d.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc3.0.xsl f=ok/../d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "ok/../d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform doc3.0.xsl f=ok/nope.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "ok/nope.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc3.0.xsl f=ok/nope.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "ok/nope.xml" cannot be read
+rc=1
+$ in.xml :transform doc3.0.xsl f=okdirlink/d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "okdirlink/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=ok in.xml :transform doc3.0.xsl f=okdirlink/d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "okdirlink/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform beside3.0.xsl :to-xml
+error XTDE0160: XSLT 1.0 in a stylesheet of a later version is not supported
+rc=1
+$ in.xml :transform below3.0.xsl :to-xml
+file://T/a/below3.0.xsl:1: error XTSE0165: the module file://T/a/sub/inc.xsl cannot be read: it needs --permit-reading-files
+xmq: bad argument "below3.0.xsl" for command "transform"
+rc=1
+$ in.xml :transform up3.0.xsl :to-xml
+file://T/a/up3.0.xsl:1: error XTSE0165: the module file://T/b/inc.xsl cannot be read: it needs --permit-reading-files
+xmq: bad argument "up3.0.xsl" for command "transform"
+rc=1
+$ in.xml :transform self3.0.xsl :to-xml
+<r>4</r>
+rc=0
+$ in.xml --permit-reading-files=sub:../b :transform below3.0.xsl :to-xml
+error XTDE0160: XSLT 1.0 in a stylesheet of a later version is not supported
+rc=1
+$ --permit-reading-files=/nope:T/b in.xml :transform up3.0.xsl :to-xml
+error XTDE0160: XSLT 1.0 in a stylesheet of a later version is not supported
+rc=1
+$ :parse in.xml --as=q :transform beside3.0.xsl :to-xml
+error XTDE0160: XSLT 1.0 in a stylesheet of a later version is not supported
+rc=1
+$ :parse in.xml --as=q :transform doc3.0.xsl f=d.xml :to-xml
+file://T/a/doc3.0.xsl:1: error FODC0002: the document "d.xml" cannot be read without --permit-reading-files
+rc=1
+$ :parse in.xml --as=q :transform doc3.0.xsl f=xmq:q :to-xml
+<r/>
+rc=0
+$ in.xml --permit-reading-files=/ :transform doc3.0.xsl f=d.xml :to-xml
+<r>hello</r>
+rc=0
+$ in.xml :transform doc3.0.xsl f=d.xml :to-xml --permit-reading-files=.
+xmq: --permit-reading-files=. must come before the first command
+rc=1
+$ in.xml :transform /dev/stdin :to-xml
+xmq: /dev/inc.xsl cannot be read without --permit-reading-files
+compilation error: file /dev/stdin line 1 element include
+xsl:include : unable to load /dev/inc.xsl
+xmq: bad argument "/dev/stdin" for command "transform"
+rc=1
+$ in.xml :transform w1.1.xsl f=../out/x.xml :to-xml
+xmq: ../out/x.xml cannot be written without --permit-writing-files
+runtime error: file w1.1.xsl line 1 element document
+xsltDocumentElem: unable to save to ../out/x.xml
+rc=1
+$ --permit-writing-files=../out in.xml :transform w1.1.xsl f=../out/x.xml :to-xml
+<r/>
+rc=0
+../out:
+x.xml
+$ in.xml :transform w1.1.xsl f=../outx/x.xml :to-xml
+xmq: ../outx/x.xml cannot be written without --permit-writing-files
+runtime error: file w1.1.xsl line 1 element document
+xsltDocumentElem: unable to save to ../outx/x.xml
+rc=1
+$ --permit-writing-files=../out in.xml :transform w1.1.xsl f=../outx/x.xml :to-xml
+xmq: ../outx/x.xml cannot be written without --permit-writing-files
+runtime error: file w1.1.xsl line 1 element document
+xsltDocumentElem: unable to save to ../outx/x.xml
+rc=1
+../out:
+$ in.xml :transform w3.0.xsl f=../out/x.xml :to-xml
+error: cannot write T/out/x.xml without --permit-writing-files or --output-dir
+rc=1
+$ --permit-writing-files=../out in.xml :transform w3.0.xsl f=../out/x.xml :to-xml
+<r/>
+rc=0
+../out:
+x.xml
+$ in.xml :transform w3.0.xsl f=../outx/x.xml :to-xml
+error: cannot write T/outx/x.xml without --permit-writing-files or --output-dir
+rc=1
+$ --permit-writing-files=../out in.xml :transform w3.0.xsl f=../outx/x.xml :to-xml
+error: cannot write T/outx/x.xml without --permit-writing-files or --output-dir
+rc=1
+../out:
+$ in.xml --permit-writing-files=ok :transform w1.1.xsl f=ok/dangling.xml :to-xml
+xmq: ok/dangling.xml cannot be written without --permit-writing-files
+runtime error: file w1.1.xsl line 1 element document
+xsltDocumentElem: unable to save to ok/dangling.xml
+rc=1
+d.xml
+inc.xsl
+$ in.xml :transform w3.0.xsl --output-dir=../newdir f=k/x.xml :to-xml
+<r/>
+rc=0
+x.xml
+$ in.xml :transform w3.0.xsl --output-dir=../newdir f=../x.xml :to-xml
+error: cannot write T/x.xml without --permit-writing-files or --output-dir
+rc=1
+$ in.xml :select3 doc('d.xml') :to-xml
+XPath error : FODC0002 the document "d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml --permit-reading-files=. :select3 doc('d.xml') :to-xml
+<s>hello</s>
+rc=0
+$ in.xml :select3 doc('in.xml') :to-xml
+<a/>
+rc=0
+$ in.xml --permit-reading-files=. :select3 doc('in.xml') :to-xml
+<a/>
+rc=0
+$ in.xml :select3 unparsed-text('d.xml') :to-xml
+XPath error : FOUT1170 the resource "d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml --permit-reading-files=. :select3 unparsed-text('d.xml') :to-xml
+&lt;s&gt;hello&lt;/s&gt;
+
+rc=0
+$ in.xml :select3 unparsed-text-available('d.xml') :to-xml
+false
+rc=0
+$ in.xml --permit-reading-files=. :select3 unparsed-text-available('d.xml') :to-xml
+true
+rc=0
+$ in.xml :select3 unparsed-text-lines('d.xml') :to-xml
+XPath error : FOUT1170 the resource "d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml --permit-reading-files=. :select3 unparsed-text-lines('d.xml') :to-xml
+&lt;s&gt;hello&lt;/s&gt;
+rc=0
+$ in.xml :select3 doc-available('d.xml') :to-xml
+false
+rc=0
+$ in.xml --permit-reading-files=. :select3 doc-available('d.xml') :to-xml
+true
+rc=0
+$ in.xml :select3 json-doc('d.xml') :to-xml
+XPath error : FOUT1170 the resource "d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml --permit-reading-files=. :select3 json-doc('d.xml') :to-xml
+XPath error : FOJS0001 fn:json-doc: expected a JSON value at offset 0
+rc=1
+$ in.xml :select3 transform(map{'stylesheet-location':'beside3.0.xsl','source-node':/})?output :to-xml
+XPath error : FOXT0002 the stylesheet file://T/a/beside3.0.xsl cannot be read: it needs --permit-reading-files
+rc=1
+$ in.xml --permit-reading-files=. :select3 transform(map{'stylesheet-location':'beside3.0.xsl','source-node':/})?output :to-xml
+XPath error : XTDE0160 XSLT 1.0 in a stylesheet of a later version is not supported
+rc=1
+$ in.xml :select3 doc('ok/d.xml') :to-xml
+XPath error : FODC0002 the document "ok/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml --permit-reading-files=. :select3 doc('ok/d.xml') :to-xml
+<s>hello</s>
+rc=0
+$ in.xml :select3 environment-variable('FOO') :to-text
+xmq: the environment variable FOO cannot be read without --permit-env-var=FOO
+rc=0
+$ --permit-env-var=X,BAR,FOO in.xml :select3 environment-variable('FOO'), available-environment-variables() :to-text
+1 BAR FOOrc=0
+$ --permit-env-var= in.xml :select3 count(available-environment-variables()) :to-text
+0rc=0
+$ in.xml :validate i.xsd :to-xml
+<a/>
+rc=0
+$ --permit-reading-files=sub in.xml :validate i.xsd :to-xml
+<a/>
+rc=0
+$ in.xml :validate j.xsd :to-xml
+xmq: j.xsd parse error
+xmq: sub/e.xsd cannot be read without --permit-reading-files
+
+rc=1
+$ --permit-reading-files=sub in.xml :validate j.xsd :to-xml
+<a/>
+rc=0
+$ xsi.xml :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element 'a': No matching global declaration available for the validation root.
+
+rc=1
+$ xsi.xml --permit-reading-files=. :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element 'a': No matching global declaration available for the validation root.
+
+rc=1
+$ xsi.xml :validate e.xsd :to-xml
+<a xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="sub/e.xsd"/>
+rc=0
+$ xsih.xml :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element 'a': No matching global declaration available for the validation root.
+
+rc=1
+$ xsih.xml --permit-reading-files=. :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element 'a': No matching global declaration available for the validation root.
+
+rc=1
+$ xsih.xml :validate e.xsd :to-xml
+<a xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://q/e.xsd"/>
+rc=0
+$ xsiz.xml :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element 'a': No matching global declaration available for the validation root.
+
+rc=1
+$ xsiz.xml --permit-reading-files=. :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element 'a': No matching global declaration available for the validation root.
+
+rc=1
+$ xsiz.xml :validate e.xsd :to-xml
+<a xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="z.xsd"/>
+rc=0
+$ xb.xml :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element '{urn:b}a': No matching global declaration available for the validation root.
+
+rc=1
+$ --permit-reading-files=sub xb.xml :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element '{urn:b}a': No matching global declaration available for the validation root.
+
+rc=1
+$ xb.xml :validate --silent z.xsd
+rc=1
+$ xn.xml :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element '{urn:b}a': No matching global declaration available for the validation root.
+
+rc=1
+$ --permit-reading-files=sub xn.xml :validate z.xsd :to-xml
+xmq: Document cannot be validated against z.xsd
+Element '{urn:b}a': No matching global declaration available for the validation root.
+
+rc=1
+$ xn.xml :validate --silent z.xsd
+rc=1
+$ xb.xml :validate imp.xsd :to-xml
+xmq: imp.xsd parse error
+xmq: sub/b.xsd cannot be read without --permit-reading-files
+
+rc=1
+$ --permit-reading-files=sub xb.xml :validate imp.xsd :to-xml
+<a xmlns="urn:b" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="urn:b sub/b.xsd"/>
+rc=0
+$ in.xml :transform st.xsl :to-xml
+file://T/a/st.xsl:1: error FOUT1170: the resource "ok/t.txt" cannot be read without --permit-reading-files
+xmq: bad argument "st.xsl" for command "transform"
+rc=1
+$ --permit-reading-files=. --permit-env-var=FOO in.xml :transform st.xsl :to-xml
+<r t="hej&#10;"/>
+rc=0
+$ :parse in.xml --as=q :transform st.xsl :to-xml
+file://T/a/st.xsl:1: error FOUT1170: the resource "ok/t.txt" cannot be read without --permit-reading-files
+xmq: the stylesheet st.xsl cannot be compiled
+rc=1
+$ in.xml :transform se.xsl :to-xml
+xmq: the environment variable FOO cannot be read without --permit-env-var=FOO
+<r t=""/>
+rc=0
+$ --permit-reading-files=. --permit-env-var=FOO in.xml :transform se.xsl :to-xml
+<r t="1"/>
+rc=0
+$ :parse in.xml --as=q :transform se.xsl :to-xml
+xmq: the environment variable FOO cannot be read without --permit-env-var=FOO
+<r t=""/>
+rc=0
+$ in.xml :transform sd.xsl :to-xml
+file://T/a/sd.xsl:1: error FODC0002: the document "ok/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=. --permit-env-var=FOO in.xml :transform sd.xsl :to-xml
+<r><s>hello</s></r>
+rc=0
+$ :parse in.xml --as=q :transform sd.xsl :to-xml
+file://T/a/sd.xsl:1: error FODC0002: the document "ok/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform ms.xsl :to-xml
+file://T/a/ms.xsl:1: error FODC0002: the document "ok/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=. --permit-env-var=FOO in.xml :transform ms.xsl :to-xml
+<r><s>hello</s></r>
+rc=0
+$ :parse in.xml --as=q :transform ms.xsl :to-xml
+file://T/a/ms.xsl:1: error FODC0002: the document "ok/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform ev.xsl :to-xml
+file://T/a/ev.xsl:1: error FODC0002: the document "ok/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ --permit-reading-files=. --permit-env-var=FOO in.xml :transform ev.xsl :to-xml
+<r><s>hello</s></r>
+rc=0
+$ :parse in.xml --as=q :transform ev.xsl :to-xml
+file://T/a/ev.xsl:1: error FODC0002: the document "ok/d.xml" cannot be read without --permit-reading-files
+rc=1
+$ in.xml :transform tr.xsl :to-xml
+file://T/a/tr.xsl:1: error FOXT0002: the stylesheet file://T/a/sd.xsl cannot be read: it needs --permit-reading-files
+rc=1
+$ --permit-reading-files=. --permit-env-var=FOO in.xml :transform tr.xsl :to-xml
+<r><r><s>hello</s></r></r>
+rc=0
+$ :parse in.xml --as=q :transform tr.xsl :to-xml
+file://T/a/tr.xsl:1: error FOXT0002: the stylesheet file://T/a/sd.xsl cannot be read: it needs --permit-reading-files
+rc=1

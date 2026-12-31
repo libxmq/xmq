@@ -608,7 +608,7 @@ static XmlDom *load_path(const char *path, char *message, size_t size)
     char *full = realpath(path, NULL), uri[4200];
     snprintf(uri, sizeof(uri), "file://%s", full ? full : path);
     free(full);
-    XmlDom *dom = xml_xslt30_load_file(uri, message, size);
+    XmlDom *dom = xml_xslt30_load_file(uri, NULL, XMQ_READ_INCLUDE, message, size);
     if (dom) xml_dom_set_url(dom, path);
     return dom;
 }

@@ -1384,14 +1384,7 @@ static char *x30_read_file(const char *file, size_t *len)
 
 /** Read a local file, xml or xmq. A file that begins with < is xml, also when its outermost
     element is html. */
-static XmlDom *x30_load_file(const char *uri, char *message, size_t size);
-
-XmlDom *xml_xslt30_load_file(const char *uri, char *message, size_t size)
-{
-    return x30_load_file(uri, message, size);
-}
-
-static XmlDom *x30_load_file(const char *uri, char *message, size_t size)
+XmlDom *xml_xslt30_load_file(const char *uri, XMQPermissions *permissions, XmqReadKind kind, char *message, size_t size)
 {
     snprintf(message, size, "it is not a file");
     if (strncmp(uri, "file:", 5)) return NULL;
@@ -1400,6 +1393,12 @@ static XmlDom *x30_load_file(const char *uri, char *message, size_t size)
     else if (!strncmp(path, "///", 3)) path += 2;
     char *file = xml_uri_unescape_string(path, -1, NULL);
     size_t len = 0;
+    if (file && !xmq_permits_reading(permissions, kind, file))
+    {
+        free(file);
+        snprintf(message, size, "it needs --permit-reading-files");
+        return NULL;
+    }
     char *buf = file ? x30_read_file(file, &len) : NULL;
     free(file);
     snprintf(message, size, "there is no such file");
@@ -1492,8 +1491,9 @@ static void x30_follow(Xslt30Compiler *c, XMQNode *node, const Xslt30Module *mod
     const char *hash = strchr(uri, '#');
     const char *file = hash ? xml_xslt30_strndup(c, uri, (size_t)(hash - uri)) : uri;
     char message[256] = "it cannot be read";
-    XmlDom *dom = c->settings->loader ? c->settings->loader(c->settings->loader_user_data, file)
-                                      : x30_load_file(file, message, sizeof(message));
+    bool loads = c->settings->loader && xmq_permissions_uses_loader(c->settings->permissions, file);
+    XmlDom *dom = loads ? c->settings->loader(c->settings->loader_user_data, file)
+                                      : xml_xslt30_load_file(file, c->settings->permissions, XMQ_READ_INCLUDE, message, sizeof(message));
     if (!dom) xml_xslt30_raise(c, node, "XTSE0165", "the module %s cannot be read: %s", file, message);
     x30_own_dom(c, dom, file);
     XMQNode *root = xml_dom_root_element(dom);

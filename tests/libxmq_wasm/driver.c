@@ -216,11 +216,23 @@ static void xsd_message(void *user_data, const char *message, bool is_warning)
     put("[/message]\n");
 }
 
+// The default loaders can read and write every file.
+static XMQPermissions *permit_all()
+{
+    XMQPermissions *p = NULL;
+    if (xmqNewPermissions(&p) != XMQ_OK) return NULL;
+    xmqPermitReading(p, "/");
+    xmqPermitWriting(p, "/");
+    return p;
+}
+
 static void transform(XMQDoc *stylesheet, XMQDoc *doc)
 {
-    XMQXsltSettings settings = { loader, NULL, xslt_message, NULL };
+    XMQXsltSettings settings = { loader, NULL, xslt_message, NULL }, files = { 0 };
     XMQXslt *xslt = NULL;
-    XMQStatus status = xmqCompileXslt(stylesheet, use_files ? NULL : &settings, &xslt);
+    files.permissions = permit_all();
+    XMQStatus status = xmqCompileXslt(stylesheet, use_files ? &files : &settings, &xslt);
+    xmqFreePermissions(files.permissions);
     put_status("compile", status);
     if (status != XMQ_OK)
     {
@@ -330,9 +342,11 @@ static void case_xsd(char **f, int n)
         else if (!ok_xml) put_error(xml);
         else
         {
-            XMQXsdSettings settings = { loader, NULL, xsd_message, NULL };
+            XMQXsdSettings settings = { loader, NULL, xsd_message, NULL }, files = { 0 };
             XMQXsd *schema = NULL;
-            XMQStatus status = xmqCompileXsd(xsd, use_files ? NULL : &settings, &schema);
+            files.permissions = permit_all();
+            XMQStatus status = xmqCompileXsd(xsd, use_files ? &files : &settings, &schema);
+            xmqFreePermissions(files.permissions);
             put_status("compile", status);
             if (status != XMQ_OK) put_error(xsd);
             else

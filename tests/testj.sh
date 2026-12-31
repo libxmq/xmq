@@ -171,6 +171,12 @@ then
     if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
 fi
 
+if [ -z "$FILTER" ] || [[ "permissions" =~ $FILTER ]]
+then
+    tests/test_cmd_028_permissions.sh "$PROG" "$OUTPUT"
+    if [ "$?" != 0 ]; then echo "Testing aborted"; exit 1 ; fi
+fi
+
 if [ -z "$FILTER" ] || [[ "named" =~ $FILTER ]]
 then
     tests/test_cmd_023_named_documents.sh "$PROG" "$OUTPUT"

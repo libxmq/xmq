@@ -138,6 +138,9 @@ typedef struct XmlXsd10ValidCtxt XmlXsd10ValidCtxt;
     and the main schema of xml_xsd10_new_parser_ctxt. Replaces libxml2 xmlResourceLoader. */
 typedef XmlDom *(*XmlXsd10Loader)(void *user_data, const char *uri);
 
+/** Whether the file (a path that exists) can be read when there is no loader, it tells why not. */
+typedef bool (*XmlXsd10MayRead)(void *user_data, const char *file);
+
 /** The default loader: read the file (a file: url or a path) and parse it with the native
     parser, entities substituted (libxml2 XML_PARSE_NOENT). Problems are printed on stderr
     the way libxml2 prints them. user_data is not used. */
@@ -165,6 +168,8 @@ void xml_xsd10_set_parser_structured_errors(XmlXsd10ParserCtxt *ctxt, XmlXsd10St
 int xml_xsd10_get_parser_errors(XmlXsd10ParserCtxt *ctxt, XmlXsd10ValidityErrorFunc *err, XmlXsd10ValidityWarningFunc *warn, void **ctx);
 /** Port of xmlSchemaSetResourceLoader: NULL loader restores xml_xsd10_default_loader. */
 void xml_xsd10_set_resource_loader(XmlXsd10ParserCtxt *ctxt, XmlXsd10Loader loader, void *data);
+/** Check the files before they are read during the parse of the schema. */
+void xml_xsd10_set_may_read(XmlXsd10ParserCtxt *ctxt, XmlXsd10MayRead may_read, void *data);
 /** Port of xmlSchemaParse: NULL on errors (they have been reported). */
 XmlXsd10Schema *xml_xsd10_parse(XmlXsd10ParserCtxt *ctxt);
 /** Port of xmlSchemaFree. */
@@ -1250,6 +1255,8 @@ struct XmlXsd10ParserCtxt {
 
     XmlXsd10Loader resourceLoader; /* NULL: xml_xsd10_default_loader */
     void *resourceCtxt;
+    XmlXsd10MayRead mayRead; /* NULL: every file, not in libxml2. */
+    void *mayReadCtxt;
 };
 
 /** A component reference item (not a schema component) (libxml2 xmlSchemaQNameRef).

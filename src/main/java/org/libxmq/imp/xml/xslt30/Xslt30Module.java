@@ -14,6 +14,7 @@ import org.libxmq.ParseException;
 import org.libxmq.XMQ;
 import org.libxmq.imp.XsltSupport;
 import org.libxmq.imp.xml.XmlAttr;
+import org.libxmq.imp.xml.FilePermissions;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlEntityExpander;
@@ -993,6 +994,7 @@ final class Xslt30Module
         c.s.systemFunctions = new HostFunction[FUNCTIONS.length];
         for (int i = 0; i < FUNCTIONS.length; i++) c.s.systemFunctions[i] = new HostFunction();
         c.plain = new XPath31.Settings();
+        c.plain.permissions = c.settings.permissions;
         c.types = new Expr[FUNCTIONS.length * 4];
     }
 
@@ -1303,7 +1305,7 @@ final class Xslt30Module
     /** Read the module of a file: URI as xml or xmq. A file that begins with < is xml, also when its
         outermost element is html. null and message[0] when it cannot be read. */
     // xml_xslt30_load_file
-    static XmlDocument loadFile(String uri, String[] message)
+    static XmlDocument loadFile(String uri, FilePermissions permissions, FilePermissions.Kind kind, String[] message)
     {
         message[0] = "it is not a file";
         if (!uri.startsWith("file:")) return null;
@@ -1314,7 +1316,13 @@ final class Xslt30Module
         byte[] buf;
         try
         {
-            Path file = Path.of(XmlUri.unescapeString(path, -1));
+            String name = XmlUri.unescapeString(path, -1);
+            if (!FilePermissions.permitsReading(permissions, kind, name))
+            {
+                message[0] = "it needs --permit-reading-files";
+                return null;
+            }
+            Path file = Path.of(name);
             // As in C a directory is an empty file.
             buf = Files.isDirectory(file) ? new byte[0] : Files.readAllBytes(file);
         }
@@ -1419,7 +1427,9 @@ final class Xslt30Module
         if (depth > MAX_MODULES) throw raise(c, node, "XTSE0165", "the modules are nested too deep");
         String file = withoutFragment(uri);
         String[] message = { "it cannot be read" };
-        XmlDocument dom = c.settings.loader != null ? c.settings.loader.load(file) : loadFile(file, message);
+        FilePermissions permissions = c.settings.permissions;
+        boolean loads = c.settings.loader != null && FilePermissions.usesLoader(permissions, file);
+        XmlDocument dom = loads ? c.settings.loader.load(file) : loadFile(file, permissions, FilePermissions.Kind.INCLUDE, message);
         if (dom == null) throw raise(c, node, "XTSE0165", "the module " + file + " cannot be read: " + message[0]);
         ownDom(c, dom, file);
         XmlNode root = moduleRoot(dom, uri);

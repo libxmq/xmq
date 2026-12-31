@@ -77,7 +77,7 @@ echo "}" >> "$TMP/ts-api.xmq"
 
 mkdir -p "$(dirname "$OUT")"
 TODAY=$(date +'%Y-%m-%d %H:%M')
-"$XMQ" "$TMP/ts-api.xmq" "$@" \
+"$XMQ" "--permit-reading-files=$(dirname "$EXAMPLES"):web/resources" "$TMP/ts-api.xmq" "$@" \
        :transform web/resources/gentypescriptapi.xslq \
                   date="$TODAY" \
                   examples="$EXAMPLES" \

@@ -83,13 +83,13 @@ END
 WANT='./sub/a.xml: <p>Alfa å</p>
 ./sub/b c.xml: <p>Beta</p>'
 INDEX='<index><a href="a.xml"/><a href="b c.xml"/></index>'
-check "current directory" "$INDEX" "$(cd here; $PROG ../in.xml :transform ../split.xslq :to-xml 2>&1)"
+check "current directory" "$INDEX" "$(cd here; $PROG --permit-writing-files=.. ../in.xml :transform ../split.xslq :to-xml 2>&1)"
 check "current directory files" "$WANT" "$(files here)"
 check "outside the directory" up "$(cat up.txt)"
-check "output-dir" "$INDEX" "$($PROG in.xml :transform split.xslq --output-dir=there/x :to-xml 2>&1)"
+check "output-dir" "$INDEX" "$($PROG --permit-writing-files=there in.xml :transform split.xslq --output-dir=there/x :to-xml 2>&1)"
 check "output-dir files" "./up.txt: up
 $(echo "$WANT" | sed 's|\./|./x/|')" "$(files there)"
-check "absolute output-dir" "$INDEX" "$($PROG in.xml :transform "--output-dir=$PWD/deep/å x/" split.xslq :to-xml 2>&1)"
+check "absolute output-dir" "$INDEX" "$($PROG --permit-writing-files=deep in.xml :transform "--output-dir=$PWD/deep/å x/" split.xslq :to-xml 2>&1)"
 check "absolute output-dir files" "$WANT" "$(files "deep/å x")"
 
 # Nothing is written when there is an error after a result, or when one cannot be serialized or written.
@@ -108,7 +108,7 @@ fails "not a file" "error: cannot write https://a.b/c.xml, it is not the uri of 
 # A file that cannot be written.
 printf 'xsl:stylesheet(version=3.0 %s){xsl:template(match=/){xsl:result-document(href=in.xml/x.xml){b}}}' "$X" > bad.xslq
 check "cannot write" "error: cannot write $PWD/in.xml/x.xml: Not a directory" \
-      "$($PROG in.xml :transform bad.xslq :to-xml 2>&1)"
+      "$($PROG --permit-writing-files=. in.xml :transform bad.xslq :to-xml 2>&1)"
 
 # Encodings, and the serialization parameters of a document next to the stylesheet.
 cat > params.xml <<END
@@ -131,7 +131,7 @@ xsl:stylesheet(version = 3.0 $X xmlns:m = urn:n exclude-result-prefixes = '#all'
     }
 }
 END
-check "encodings" "" "$($PROG in.xml :transform encode.xslq --output-dir=here/e 2>&1 | tr -d ' \n')"
+check "encodings" "" "$($PROG --permit-reading-files=. in.xml :transform encode.xslq --output-dir=here/e 2>&1 | tr -d ' \n')"
 for c in "latin.txt e5" "utf16.txt fffee50034d81edd" "utf16be.txt 00e5" "bom.txt efbbbfc3a5"
 do
     set -- $c
@@ -146,7 +146,7 @@ check "principal result" "hi" "$($PROG in.xml :transform principal.xslq :to-text
 
 # The same document cannot be read and written.
 printf 'xsl:stylesheet(version=3.0 %s){xsl:template(match=/){xsl:result-document(href=params.xml){xsl:copy-of(select="doc(%sparams.xml%s)/*/*[1]")}}}' "$X" "'" "'" > both.xslq
-check "read and written" "XTDE1500" "$($PROG in.xml :transform both.xslq :to-xml 2>&1 | grep -o XTDE1500)"
+check "read and written" "XTDE1500" "$($PROG --permit-reading-files=. in.xml :transform both.xslq :to-xml 2>&1 | grep -o XTDE1500)"
 
 if [ "$FAILED" = "1" ]; then exit 1; fi
 

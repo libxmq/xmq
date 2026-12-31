@@ -120,6 +120,10 @@ CASES="$OUT/cases.txt"
 } > "$CASES"
 NH=$(( $(wc -l < "$HTML_FILES") ))
 
+# The files that the stylesheets, expressions and schemas read, and those that xsl:document and
+# xsl:result-document write. What is refused without it is tested by tests/test_cmd_028_permissions.sh.
+export PERMIT="--permit-reading-files=/ --permit-writing-files=$OUT --permit-env-var=TZ,HOME,XMQ_SELECT3_NO_SUCH_VARIABLE"
+
 # transform: every stylesheet name.xsl with an input name.xml of the libxslt test suite
 # and of tests/xml_diff/xslt, run from inside (a copy of) its directory like libxslt's
 # runtest, with the parameters of runtest. C and Java run in their own copies, so that
@@ -151,8 +155,8 @@ onex()
     d=$3
     to=$4
     r="$OUT/x_${k}_${b}_${to}"
-    (cd "$OUT/xslt/c/$k"; with_timeout 60 "$X" "$b.xml" :transform "$b.xsl" test=passed_value test2=passed_value2 $to > "$r.c" 2>&1; echo "rc=$?" >> "$r.c")
-    (cd "$OUT/xslt/j/$k"; with_timeout 120 "$J" "$b.xml" :transform "$b.xsl" test=passed_value test2=passed_value2 $to > "$r.j" 2>&1; echo "rc=$?" >> "$r.j")
+    (cd "$OUT/xslt/c/$k"; with_timeout 60 "$X" $PERMIT "$b.xml" :transform "$b.xsl" test=passed_value test2=passed_value2 $to > "$r.c" 2>&1; echo "rc=$?" >> "$r.c")
+    (cd "$OUT/xslt/j/$k"; with_timeout 120 "$J" $PERMIT "$b.xml" :transform "$b.xsl" test=passed_value test2=passed_value2 $to > "$r.j" 2>&1; echo "rc=$?" >> "$r.j")
     # The messages of XSLT 3.0 have the whole path of the stylesheet, also that of the copy.
     for c in c j; do sed "s#$OUT/xslt/$c/#DIR/#g" "$r.$c" > "$r.tmp"; mv "$r.tmp" "$r.$c"; done
     if cmp -s "$r.c" "$r.j"
@@ -207,8 +211,8 @@ onev()
     i=$2
     s=$3
     k=$(echo "$d $i $s" | md5sum | cut -c1-12)
-    (cd "$d"; with_timeout 60 "$X" "$i" :validate "$s" :to-xml > "$OUT/v_$k.c" 2>&1; echo "rc=$?" >> "$OUT/v_$k.c")
-    (cd "$d"; with_timeout 120 "$J" "$i" :validate "$s" :to-xml > "$OUT/v_$k.j" 2>&1; echo "rc=$?" >> "$OUT/v_$k.j")
+    (cd "$d"; with_timeout 60 "$X" $PERMIT "$i" :validate "$s" :to-xml > "$OUT/v_$k.c" 2>&1; echo "rc=$?" >> "$OUT/v_$k.c")
+    (cd "$d"; with_timeout 120 "$J" $PERMIT "$i" :validate "$s" :to-xml > "$OUT/v_$k.j" 2>&1; echo "rc=$?" >> "$OUT/v_$k.j")
     if cmp -s "$OUT/v_$k.c" "$OUT/v_$k.j"
     then
         rm "$OUT/v_$k.c" "$OUT/v_$k.j"
@@ -241,8 +245,8 @@ onep()
 {
     line=$(sed -n "$1p" "$OUT/xpath31_cases.txt")
     r="$OUT/p_$1"
-    (cd "$OUT/xpath31"; export TZ=UTC; eval "with_timeout 60 \"\$X\" $line" > "$r.c" 2>&1 < /dev/null; echo "rc=$?" >> "$r.c")
-    (cd "$OUT/xpath31"; export TZ=UTC; eval "with_timeout 120 \"\$J\" $line" > "$r.j" 2>&1 < /dev/null; echo "rc=$?" >> "$r.j")
+    (cd "$OUT/xpath31"; export TZ=UTC; eval "with_timeout 60 \"\$X\" $PERMIT $line" > "$r.c" 2>&1 < /dev/null; echo "rc=$?" >> "$r.c")
+    (cd "$OUT/xpath31"; export TZ=UTC; eval "with_timeout 120 \"\$J\" $PERMIT $line" > "$r.j" 2>&1 < /dev/null; echo "rc=$?" >> "$r.j")
     if cmp -s "$r.c" "$r.j"
     then
         rm "$r.c" "$r.j"
@@ -271,7 +275,7 @@ onet()
         mkdir -p "$d"
         cp -r "$ROOT/tests/xslt30_commands/." "$d"
         if [ $b = c ]; then P=$X; else P=$J; fi
-        (cd "$d"; eval "with_timeout 120 \"\$P\" $line" > "$r.$b.tmp" 2>&1; echo "rc=$?" >> "$r.$b.tmp")
+        (cd "$d"; eval "with_timeout 120 \"\$P\" $PERMIT $line" > "$r.$b.tmp" 2>&1; echo "rc=$?" >> "$r.$b.tmp")
         sed "s#$OUT/xslt30/$b/#DIR/#g" "$r.$b.tmp" > "$r.$b"
         rm "$r.$b.tmp"
     done

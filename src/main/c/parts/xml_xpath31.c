@@ -652,6 +652,7 @@ struct Xp3Ctx
     const Xp3Value *(*transform)(void *data, Xp3Ctx *c, const Xp3Value *options, const char *base_uri, Xp3Error *error);
     void *transform_data;
     size_t num_resources;
+    XMQPermissions *permissions;
     XmlDom **docs;
     size_t num_docs, cap_docs;
     size_t num_trees;        // See xp3_number_tree.
@@ -8099,6 +8100,9 @@ static XMQNode *xp3_json_element(Xp3Ctx *c, XmlDom *dom, XmlNs *ns, const Xp3Jso
     return e;
 }
 
+/** A file that is not permitted (D166). */
+#define XP3_REFUSED "the %s \"%s\" cannot be read without --permit-reading-files"
+
 /** Read the resource of json-doc as UTF-8 text: a resource of the settings, or a file
     given as a relative path or a file: URI. The encoding is UTF-8, or UTF-16 or UTF-32
     with a byte order mark. A character that is not an XML character is replaced by its
@@ -8129,6 +8133,7 @@ static const char *xp3_read_resource(Xp3Ctx *c, const char *href, size_t *out_le
         else xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read, only local files can be read", href);
         if (!file[0]) xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read", href);
     }
+    if (!xmq_permits_reading(c->permissions, XMQ_READ_DOCUMENT, file)) xp3_raise(c, "FOUT1170", XP3_REFUSED, "resource", href);
     FILE *in = fopen(file, "rb");
     if (!in) xp3_raise(c, "FOUT1170", "the resource \"%s\" cannot be read", href);
     Xp3StrBuf raw = { NULL, 0, 0 };
@@ -9524,7 +9529,7 @@ static XMQNode *xp3_load_doc(Xp3Ctx *c, const char *href, const char *uri, const
     }
     *code = "FODC0002";
     XmlDom *dom = NULL;
-    if (c->host && c->host->load)
+    if (c->host && c->host->load && xmq_permissions_uses_loader(c->permissions, uri))
     {
         // The host reads every document, also those that are not files.
         dom = c->host->load(c->host->data, uri);
@@ -9541,6 +9546,11 @@ static XMQNode *xp3_load_doc(Xp3Ctx *c, const char *href, const char *uri, const
         if (!file)
         {
             snprintf(msg, msg_size, "the document \"%s\" cannot be read, only local files can be read", href);
+            return NULL;
+        }
+        if (!xmq_permits_reading(c->permissions, XMQ_READ_DOCUMENT, file))
+        {
+            snprintf(msg, msg_size, XP3_REFUSED, "document", href);
             return NULL;
         }
         size_t len;
@@ -9632,6 +9642,11 @@ static const char *xp3_unparsed_text(Xp3Ctx *c, const char *href, const char *en
         return NULL;
     }
     const char *file = xp3_uri_file(c, href, uri);
+    if (file && !xmq_permits_reading(c->permissions, XMQ_READ_DOCUMENT, file))
+    {
+        snprintf(msg, msg_size, XP3_REFUSED, "resource", href);
+        return NULL;
+    }
     size_t len = 0;
     const char *raw = file ? xp3_read_file(c, file, &len) : NULL;
     if (!raw)
@@ -10027,6 +10042,11 @@ static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
     case XP3_FN_ENVIRONMENT_VARIABLE:
     {
         const char *name = xp3_arg_string_one(c, a, 0, f);
+        if (!xmq_permits_env_var(c->permissions, name))
+        {
+            fprintf(stderr, "xmq: the environment variable %s cannot be read without --permit-env-var=%s\n", name, name);
+            return xp3_empty();
+        }
         const char *v = getenv(name);
         return v ? xp3_string_result(c, v) : xp3_empty();
     }
@@ -10036,7 +10056,9 @@ static Xp3Seq xp3_eval_doc_function(Xp3Ctx *c, Xp3Ast *a, Xp3Focus *f)
         for (char **e = XP3_ENVIRON; e && *e; e++)
         {
             const char *eq = strchr(*e, '=');
-            if (eq && eq > *e) xp3_seq_push(c, &r, xp3_string_item(XP3_STRING, xp3_strndup(c, *e, (size_t)(eq - *e))));
+            if (!eq || eq == *e) continue;
+            const char *name = xp3_strndup(c, *e, (size_t)(eq - *e));
+            if (xmq_permits_env_var(c->permissions, name)) xp3_seq_push(c, &r, xp3_string_item(XP3_STRING, name));
         }
         // Sorted, the order of the environment means nothing.
         if (r.n) qsort(r.it, r.n, sizeof(Xp3Item), xp3_compare_item_strings);
@@ -11141,6 +11163,7 @@ Xp3Ctx *xp3_ctx_new(const Xp3Settings *settings, const Xp3Host *host)
     {
         c->resources = settings->resources;
         c->num_resources = settings->num_resources;
+        c->permissions = settings->permissions;
         c->transform = settings->transform;
         c->transform_data = settings->transform_data;
         c->documents = settings->documents;
@@ -11152,6 +11175,11 @@ Xp3Ctx *xp3_ctx_new(const Xp3Settings *settings, const Xp3Host *host)
     }
     xp3_init_clock(c);
     return c;
+}
+
+XMQPermissions *xp3_ctx_permissions(const Xp3Ctx *c)
+{
+    return c->permissions;
 }
 
 typedef struct Xp3OnFree

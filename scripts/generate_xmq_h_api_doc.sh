@@ -37,7 +37,7 @@ awk '/^# [0-9]+ "/ { keep = ($3 ~ /xmq\.h"$/); print; next } keep' "$TMP/api.i" 
 
 mkdir -p "$(dirname "$OUT")"
 TODAY=$(date +'%Y-%m-%d %H:%M')
-"$XMQ" library/lang/c.ixml "$TMP/xmq_h.i" \
+"$XMQ" --permit-reading-files=examples/c:web/resources library/lang/c.ixml "$TMP/xmq_h.i" \
        :transform web/resources/genapi.xslq \
                   date="$TODAY" \
                   examples="$(pwd)/examples/c/examples.xmq" \

@@ -93,6 +93,14 @@ has no callbacks, and an `int` plus out-parameters binds easily from other langu
 
 The old functions were removed at once, with a major version.
 
+## Permissions
+
+A stylesheet or a schema reads and writes no files, and gets no environment variables, unless the program permits it with
+`XMQPermissions` (`xmqNewPermissions`, `xmqPermitReading`, `xmqPermitWriting`, `xmqPermitEnvVar`, `xmqFreePermissions`) in the field
+`permissions` of `XMQXsltSettings` and `XMQXsdSettings`. The compiled stylesheet or schema keeps a copy. Without it only the source document,
+the stylesheet, its packages, the schema and the files that they include from the same directory can be read. What a loader or a result
+callback of the program does is not checked.
+
 ## Example
 
 ```c

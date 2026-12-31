@@ -2360,6 +2360,77 @@ char *xmqLinePrintf(XMQLineConfig *lc, const char *element_name, ...);
 char *xmqLineVPrintf(XMQLineConfig *lc, const char *element_name, va_list ap);
 
 /////////////////////////////////////////////////////////////////////////////////////
+// PERMISSIONS
+
+/**
+   The files and the environment variables that stylesheets and schemas can use. Nothing is permitted
+   from the start, and a stylesheet or schema without permissions can only read the files that are named:
+   the stylesheet, the packages, the schema and the source document (by their source names), and with
+   xsl:include, xsl:import, xs:include, xs:import and xs:redefine the files in the same directory as the
+   stylesheet, a package or the schema.
+
+   @code
+   XMQPermissions *p = NULL;
+   if (xmqNewPermissions(&p) != XMQ_OK) return 1;
+   xmqPermitReading(p, "data");
+   xmqPermitWriting(p, "out");
+   XMQXsltSettings settings = { 0 };
+   settings.permissions = p;
+   XMQStatus rc = xmqCompileXslt(stylesheet, &settings, &xslt);   // It keeps a copy.
+   xmqFreePermissions(p);
+   @endcode
+
+   A file is compared after links and .. have been resolved, on Windows links are not resolved. What a
+   loader or a result callback of the program reads and writes is not checked, the program decides that,
+   but unparsed-text() and json-doc() read files without the loader and need the permission.
+*/
+typedef struct XMQPermissions XMQPermissions;
+
+/**
+   Create permissions where nothing is permitted.
+
+   @param permissions Receives the permissions, free them with xmqFreePermissions.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if permissions is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqNewPermissions(XMQPermissions **permissions);
+
+/**
+   Free the permissions.
+
+   @param permissions The permissions, may be NULL.
+*/
+void xmqFreePermissions(XMQPermissions *permissions);
+
+/**
+   Permit reading the files in a directory and below it.
+
+   @param permissions The permissions.
+   @param dir The directory, relative to the current directory when a file is read. Call it once for each directory.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if an argument is NULL or dir is empty.
+*/
+XMQStatus xmqPermitReading(XMQPermissions *permissions, const char *dir);
+
+/**
+   Permit writing files in a directory and below it, with xsl:result-document (XSLT 3.0) and
+   xsl:document (XSLT 1.1). The directory of xmqSetXsltOutputDir is permitted without this.
+
+   @param permissions The permissions.
+   @param dir The directory, see xmqPermitReading.
+   @return The status, see xmqPermitReading.
+*/
+XMQStatus xmqPermitWriting(XMQPermissions *permissions, const char *dir);
+
+/**
+   Permit reading an environment variable with environment-variable(). The others are as if they were
+   not set, with a warning on stderr.
+
+   @param permissions The permissions.
+   @param name The name of the variable.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if an argument is NULL or name is empty.
+*/
+XMQStatus xmqPermitEnvVar(XMQPermissions *permissions, const char *name);
+
+/////////////////////////////////////////////////////////////////////////////////////
 // XSLT
 
 /** A compiled XSLT stylesheet. The version attribute of the stylesheet chooses the engine:
@@ -2405,6 +2476,8 @@ struct XMQXsltSettings
         documents are only read while the stylesheet is compiled. Ignored for XSLT 1.0. */
     XMQDoc **packages;
     size_t num_packages;
+    /** What the stylesheet can read and write, NULL for nothing. It is copied. */
+    XMQPermissions *permissions;
 };
 typedef struct XMQXsltSettings XMQXsltSettings;
 
@@ -2440,7 +2513,8 @@ void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is
 
    @param xslt The compiled stylesheet, of version 2.0 or later.
    @param dir The directory, relative to the current directory, or a uri like https://example.com/out
-              for a result callback. NULL for the current directory, which is the default.
+              for a result callback. NULL for the current directory, which is the default
+              and must be permitted, see xmqPermitWriting.
    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE if xslt is NULL or has the version 1.0.
 */
 XMQStatus xmqSetXsltOutputDir(XMQXslt *xslt, const char *dir);
@@ -2507,6 +2581,8 @@ struct XMQXsdSettings
     /** NULL prints the messages on stderr in the libxml2 format (file:line: element x: ...). */
     XMQXsdMessageCallback message_callback;
     void *message_user_data;
+    /** What the schema can read, NULL for nothing. It is copied. */
+    XMQPermissions *permissions;
 };
 typedef struct XMQXsdSettings XMQXsdSettings;
 

@@ -101,6 +101,25 @@ Exit with 0 if the terminal has true color, else 1.
 Download the library files that a command needs even if a copy is already present.
 
 .TP
+\fB\-\-permit-reading-files\fR=\fIDIR:DIR\fR
+The directories, with everything below them, that stylesheets, XPath 3.1 expressions and
+schemas can read files in: document(), doc(), unparsed\-text(), fn:transform, xsl:include,
+xs:import and so on. Without it they can only read the files named on the command line, and
+include and import the files in the same directory as the stylesheet or schema itself.
+On Windows the separator is ; like in PATH.
+
+.TP
+\fB\-\-permit-writing-files\fR=\fIDIR:DIR\fR
+The directories, with everything below them, that stylesheets can write files in with
+xsl:result\-document (XSLT 3.0) and xsl:document (XSLT 1.1). The option \fB\-\-output\-dir\fR of
+\fB:transform\fR permits its directory too. Without them a stylesheet cannot write files.
+
+.TP
+\fB\-\-permit-env-var\fR=\fINAME,NAME\fR
+The environment variables that environment\-variable() can read, in stylesheets and
+XPath 3.1 expressions. The others are as if they were not set, with a warning.
+
+.TP
 \fB\-\-default-collation\fR=\fIURI\fR
 The default collation of the XPath 3.1 commands (:select3, \fB:delete3\fR, \fB:replace3\fR and
 \fB:for\-each3):\fR the functions called without a collation and the comparisons of strings use it.
@@ -1207,9 +1226,10 @@ replacement: \fB:replace\-entity\fR \fB\-\-with\-file\fR NAME FILE
 
 .TP
 \fB\-\-output-dir\fR=\fIDIR\fR
-(:transform, :xsl) Write the files of xsl:result\-document (XSLT 3.0) below DIR instead of the current
-directory. Missing directories are made. The files are written when the transform has
-succeeded.
+(:transform, :xsl) Write the files of xsl:result\-document (XSLT 3.0) below DIR, which also permits it.
+Without it they are written below the current directory, which needs
+\fB\-\-permit\-writing\-files=\fR. on the command line. Missing directories are made. The files are
+written when the transform has succeeded.
 
 .TP
 \fB\-\-package\fR=\fIFILE|DIR\fR

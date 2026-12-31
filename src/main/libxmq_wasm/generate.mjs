@@ -67,6 +67,7 @@ const OWNED = {
     XMQLineConfig: "xmqFreeLineConfig",
     XMQXslt: "xmqFreeXslt",
     XMQXsd: "xmqFreeXsd",
+    XMQPermissions: "xmqFreePermissions",
 };
 const BORROWED = ["XMQNode", "XMQAttr"];
 const HANDLES = [...Object.keys(OWNED), ...BORROWED];
@@ -116,6 +117,7 @@ const OUT_RETURNS = {
     "XMQQuery * *": { name: "XMQReturnQuery", field: "query", type: "XMQQuery" },
     "XMQXslt * *": { name: "XMQReturnXslt", field: "xslt", type: "XMQXslt" },
     "XMQXsd * *": { name: "XMQReturnXsd", field: "xsd", type: "XMQXsd" },
+    "XMQPermissions * *": { name: "XMQReturnPermissions", field: "permissions", type: "XMQPermissions" },
     "XMQOutputSettings * *": { name: "XMQReturnOutputSettings", field: "settings", type: "XMQOutputSettings" },
     "XMQParseCallbacks * *": { name: "XMQReturnParseCallbacks", field: "callbacks", type: "XMQParseCallbacks" },
     "XMQParseState * *": { name: "XMQReturnParseState", field: "state", type: "XMQParseState" },

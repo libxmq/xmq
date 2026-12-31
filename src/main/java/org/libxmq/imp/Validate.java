@@ -41,6 +41,7 @@ public class Validate
     private MessageCallback callback;
     private Object user_data;
     private StringBuilder messages;
+    private org.libxmq.imp.xml.FilePermissions permissions;
 
     private Validate()
     {
@@ -50,6 +51,17 @@ public class Validate
     {
         if (messages != null) messages.append(message);
         if (callback != null) callback.message(user_data, message, is_warning);
+    }
+
+    /** Whether a schema can be read, for xs:include, xs:import and xs:redefine. */
+    // xmq_xsd_may_read
+    private boolean mayRead(String file)
+    {
+        if (org.libxmq.imp.xml.FilePermissions.permitsReading(permissions, org.libxmq.imp.xml.FilePermissions.Kind.INCLUDE, file)) return true;
+        String message = "xmq: " + file + " cannot be read without --permit-reading-files\n";
+        if (callback != null) deliver(message, false);
+        else System.err.print(message);
+        return false;
     }
 
     /** Like xmq_xsd_error/xmq_xsd_warning: called as cb(ctx, "%s", message). */
@@ -71,16 +83,19 @@ public class Validate
     /**
      * Compile a schema (xmqCompileXsd).
      * @param src The schema document.
+     * @param permissions What the schema can read, it is copied.
      * @param callback The message callback, or null to print the messages on stderr.
      * @param user_data The user data of the callback.
      * @return The compiled schema, or null.
      */
-    public static Validate compile(XmlDocument src, MessageCallback callback, Object user_data)
+    public static Validate compile(XmlDocument src, org.libxmq.imp.xml.FilePermissions permissions, MessageCallback callback, Object user_data)
     {
         if (src == null) return null;
         Validate x = new Validate();
         x.callback = callback;
         x.user_data = user_data;
+        x.permissions = permissions.copy();
+        x.permissions.addNamed(src.url());
         // A copy of the schema document, it must live as long as the schema.
         x.dom = XmlDomApi.domNew();
         if (src.version() != null) x.dom.setVersion(src.version());
@@ -105,10 +120,13 @@ public class Validate
             {
                 Xsd10Schemas.setParserStructuredErrors(pctxt, (ud, err) -> x.structured(err), x);
             }
+            Xsd10Schemas.setMayRead(pctxt, x::mayRead);
             x.schema = Xsd10Build.parse(pctxt);
             Xsd10Schemas.freeParserCtxt(pctxt);
         }
         x.messages = null;
+        // An import that cannot be read is only a warning, but a refused file is an error.
+        if (x.permissions.takeRefused()) return null;
         if (x.schema == null) return null;
         return x;
     }

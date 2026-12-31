@@ -31,6 +31,9 @@ final class XMQCliCommands
         new Option("check-bg-dark-light", null, null, null, false, "Exit with 0 for mono, 1 for a dark and 2 for a light terminal background."),
         new Option("check-truecolor", null, null, null, false, "Exit with 0 if the terminal has true color, else 1."),
         new Option("force-download", null, null, null, false, "Download library files even if they are already present."),
+        new Option("permit-reading-files", null, null, "DIR:DIR", false, "The directories that stylesheets, XPath 3.1 and schemas can read."),
+        new Option("permit-writing-files", null, null, "DIR:DIR", false, "The directories that stylesheets can write files in."),
+        new Option("permit-env-var", null, null, "NAME,NAME", false, "The environment variables that stylesheets and XPath 3.1 can read."),
         new Option("default-collation", null, null, "URI", false, "The default collation of the XPath 3.1 commands."),
         new Option("default-element-namespace", null, null, "URI", false, "The default element namespace of the XPath 3.1 commands."),
         new Option("xml-of-ixml", null, null, null, false, "Print the xml of the ixml grammar instead of parsing the input."),
@@ -535,7 +538,7 @@ final class XMQCliCommands
             "Transform the document with the xsl transform (XSLT 1.0 or 3.0), a file or a library\ntransform, eg xsl:data/table-to-web, from the library installed with xmq, else downloaded\nfrom https://libxmq.org/library. The parameters follow the stylesheet: NAME=VALUE sets the\nparameter to the string VALUE, NAME:=VALUE to the XPath expression VALUE and NAME@=FILE to\nthe document in FILE (xml, xmq, json..., relative to the current directory).",
             new Argument[] { new Argument("stylesheet", "file", false), },
             new Option[] {
-                new Option("output-dir", null, null, "DIR", false, "Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory."),
+                new Option("output-dir", null, null, "DIR", false, "Write the files of xsl:result-document (XSLT 3.0) below DIR."),
                 new Option("package", null, null, "FILE|DIR", false, "A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated."),
             },
             new Example[] {
@@ -545,7 +548,7 @@ final class XMQCliCommands
             "Transform the document with the stylesheet NAME of the library, like :transform xsl:NAME.\nThe parameters are those of transform, NAME=VALUE NAME:=VALUE and NAME@=FILE.",
             new Argument[] { },
             new Option[] {
-                new Option("output-dir", null, null, "DIR", false, "Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory."),
+                new Option("output-dir", null, null, "DIR", false, "Write the files of xsl:result-document (XSLT 3.0) below DIR."),
                 new Option("package", null, null, "FILE|DIR", false, "A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated."),
             },
             new Example[] {
@@ -732,6 +735,22 @@ final class XMQCliCommands
         + "        option(name=check-truecolor help='Exit with 0 if the terminal has true color, else 1.')\n"
         + "        option(name=force-download help='Download library files even if they are already present.') {\n"
         + "            text = '''Download the library files that a command needs even if a copy is already present.'''\n"
+        + "        }\n"
+        + "        option(name=permit-reading-files value=DIR:DIR help='The directories that stylesheets, XPath 3.1 and schemas can read.') {\n"
+        + "            text = '''The directories, with everything below them, that stylesheets, XPath 3.1 expressions and\n"
+        + "                      schemas can read files in: document(), doc(), unparsed-text(), fn:transform, xsl:include,\n"
+        + "                      xs:import and so on. Without it they can only read the files named on the command line, and\n"
+        + "                      include and import the files in the same directory as the stylesheet or schema itself.\n"
+        + "                      On Windows the separator is ; like in PATH.'''\n"
+        + "        }\n"
+        + "        option(name=permit-writing-files value=DIR:DIR help='The directories that stylesheets can write files in.') {\n"
+        + "            text = '''The directories, with everything below them, that stylesheets can write files in with\n"
+        + "                      xsl:result-document (XSLT 3.0) and xsl:document (XSLT 1.1). The option --output-dir of\n"
+        + "                      :transform permits its directory too. Without them a stylesheet cannot write files.'''\n"
+        + "        }\n"
+        + "        option(name=permit-env-var value=NAME,NAME help='The environment variables that stylesheets and XPath 3.1 can read.') {\n"
+        + "            text = '''The environment variables that environment-variable() can read, in stylesheets and\n"
+        + "                      XPath 3.1 expressions. The others are as if they were not set, with a warning.'''\n"
         + "        }\n"
         + "        option(name=default-collation value=URI help='The default collation of the XPath 3.1 commands.') {\n"
         + "            text = '''The default collation of the XPath 3.1 commands (:select3, :delete3, :replace3 and\n"
@@ -1329,10 +1348,11 @@ final class XMQCliCommands
         + "                  parameter to the string VALUE, NAME:=VALUE to the XPath expression VALUE and NAME@=FILE to\n"
         + "                  the document in FILE (xml, xmq, json..., relative to the current directory).'''\n"
         + "        argument(name=stylesheet type=file)\n"
-        + "        option(name=output-dir value=DIR help='Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory.') {\n"
-        + "            text = '''Write the files of xsl:result-document (XSLT 3.0) below DIR instead of the current\n"
-        + "                      directory. Missing directories are made. The files are written when the transform has\n"
-        + "                      succeeded.'''\n"
+        + "        option(name=output-dir value=DIR help='Write the files of xsl:result-document (XSLT 3.0) below DIR.') {\n"
+        + "            text = '''Write the files of xsl:result-document (XSLT 3.0) below DIR, which also permits it.\n"
+        + "                      Without it they are written below the current directory, which needs\n"
+        + "                      --permit-writing-files=. on the command line. Missing directories are made. The files are\n"
+        + "                      written when the transform has succeeded.'''\n"
         + "        }\n"
         + "        option(name=package value=FILE|DIR help='A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated.') {\n"
         + "            text = '''A package (an xsl:package in xml, xmq or json) that xsl:use-package (XSLT 3.0) can use, or\n"
@@ -1344,7 +1364,7 @@ final class XMQCliCommands
         + "    command(name=xsl category=transform resource=required help='Transform with a stylesheet of the library, eg :xsl:data/table-to-web.') {\n"
         + "        text = '''Transform the document with the stylesheet NAME of the library, like :transform xsl:NAME.\n"
         + "                  The parameters are those of transform, NAME=VALUE NAME:=VALUE and NAME@=FILE.'''\n"
-        + "        option(name=output-dir value=DIR help='Write the files of xsl:result-document (XSLT 3.0) below DIR, not the current directory.')\n"
+        + "        option(name=output-dir value=DIR help='Write the files of xsl:result-document (XSLT 3.0) below DIR.')\n"
         + "        option(name=package value=FILE|DIR help='A package that xsl:use-package (XSLT 3.0) can use, or all packages in DIR. Can be repeated.')\n"
         + "        example(help='Render a csv file as a web page with a library stylesheet.') = 'xmq :ixml:data/csv cars.csv :xsl:data/table-to-web :to-html > cars.html'\n"
         + "    }\n"

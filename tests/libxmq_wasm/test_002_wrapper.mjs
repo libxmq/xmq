@@ -373,6 +373,26 @@ async function test(kind, x)
         x.xmqFreeDoc(style);
     }
 
+    // Permissions: a stylesheet reads no files without them, and the compiled stylesheet has a copy.
+    {
+        const file = new URL("test_002_wrapper.mjs", import.meta.url).pathname;
+        const style = parse(x, `<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><r><xsl:value-of select="unparsed-text-available('${file}')"/></r></xsl:template></xsl:stylesheet>`, x.XMQ_CONTENT_XML);
+        const permissions = x.xmqNewPermissions().permissions;
+        eq(kind + " xmqPermitReading", x.xmqPermitReading(permissions, file.slice(0, file.lastIndexOf("/"))), x.XMQ_OK);
+        eq(kind + " xmqPermitReading empty", x.xmqPermitReading(permissions, ""), x.XMQ_ERROR_BAD_VALUE);
+        const refused = x.xmqCompileXslt(style, null), permitted = x.xmqCompileXslt(style, { permissions });
+        x.xmqFreePermissions(permissions);
+        for (const [c, expected] of [[refused, "<r>false</r>"], [permitted, "<r>true</r>"]])
+        {
+            const tr = x.xmqTransform(c.xslt, p);
+            eq(kind + " permissions " + expected, new TextDecoder().decode(x.xmqSaveXsltResult(c.xslt, tr.doc, null)), expected);
+            x.xmqFreeDoc(tr.doc);
+            x.xmqFreeXslt(c.xslt);
+        }
+        x.xmqFreeDoc(style);
+    }
+
     // xsd: validation messages through the settings and through xmqSetXsdMessageCallback.
     {
         const schema = parse(x, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:int"/></xs:schema>`, x.XMQ_CONTENT_XML);

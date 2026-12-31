@@ -106,4 +106,6 @@ public final class Xsd10ParserCtxt extends Xsd10AbstractCtxt
     Loader resource_loader;
     /** C {@code void * resource_ctxt}. */
     Object resource_ctxt;
+    /** Whether a file can be read when there is no loader, it tells why not. null: every file, not in libxml2. */
+    java.util.function.Predicate<String> may_read;
 }

@@ -3565,6 +3565,7 @@ public final class Transform
             path = path.substring(7);
             if (path.startsWith("localhost/")) path = path.substring(9);
         }
+        if (t.style.settings.may_write != null && !t.style.settings.may_write.test(path)) return -1;
         int ret = -1;
         try (OutputStream f = append
              ? Files.newOutputStream(Paths.get(path), StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE)

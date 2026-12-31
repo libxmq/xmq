@@ -43,6 +43,7 @@ THE SOFTWARE.
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
+#include<sys/stat.h>
 
 #endif
 
@@ -1897,21 +1898,24 @@ static const Xsd10SchemasIoErr xsd10_schemas_io_errs_[] = {
 #endif
 };
 
+/* The path of a file: url, or the path as it is. */
+static const char *xsd10_schemas_path(const char *uri)
+{
+    if (strncmp(uri, "file://", 7)) return uri;
+    uri += 7;
+    return strncmp(uri, "localhost/", 10) ? uri : uri + 9;
+}
+
 /* Load uri like xmlCtxtReadFile with XML_PARSE_NOENT. *notLocated is 1 if the file could not be read. */
 static XmlDom *xsd10_schemas_load_file(const char *uri, Xsd10SchemasLoadReport *rep, int *notLocated)
 {
-    const char *path = uri;
     size_t len = 0;
     char *buf;
     XmlDom *dom;
 
     if (notLocated != NULL) *notLocated = 0;
     if (uri == NULL) return NULL;
-    if (!strncmp(path, "file://", 7))
-    {
-        path += 7;
-        if (!strncmp(path, "localhost/", 10)) path += 9;
-    }
+    const char *path = xsd10_schemas_path(uri);
     int read_failed = 0;
     buf = xsd10_schemas_read_file(path, &len, &read_failed);
     if (buf == NULL)
@@ -1983,6 +1987,17 @@ XmlDom *xml_xsd10_p_read_file(XmlXsd10ParserCtxt *pctxt, const char *url, int *n
         if ((dom == NULL) && (notLocated != NULL)) *notLocated = 1;
         if ((dom != NULL) && (xml_dom_url(dom) == NULL)) xml_dom_set_url(dom, url);
         return dom;
+    }
+    if ((pctxt != NULL) && (pctxt->mayRead != NULL))
+    {
+        const char *path = xsd10_schemas_path(url);
+        struct stat st;
+        /* Something that does not exist is reported as such. */
+        if (!stat(path, &st) && !pctxt->mayRead(pctxt->mayReadCtxt, path))
+        {
+            if (notLocated != NULL) *notLocated = 1;
+            return NULL;
+        }
     }
     rep.serror = pctxt ? pctxt->serror : NULL;
     rep.data = pctxt ? pctxt->errCtxt : NULL;
@@ -5107,6 +5122,12 @@ void xml_xsd10_set_resource_loader(XmlXsd10ParserCtxt *ctxt, XmlXsd10Loader load
         return;
     ctxt->resourceLoader = loader;
     ctxt->resourceCtxt = data;
+}
+
+void xml_xsd10_set_may_read(XmlXsd10ParserCtxt *ctxt, XmlXsd10MayRead may_read, void *data)
+{
+    ctxt->mayRead = may_read;
+    ctxt->mayReadCtxt = data;
 }
 
 /**

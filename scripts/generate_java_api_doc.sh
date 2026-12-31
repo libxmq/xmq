@@ -39,7 +39,7 @@ echo "}" >> "$TMP/java-api.xmq"
 
 mkdir -p "$(dirname "$OUT")"
 TODAY=$(date +'%Y-%m-%d %H:%M')
-"$XMQ" "$TMP/java-api.xmq" "$@" \
+"$XMQ" --permit-reading-files=examples/java:web/resources "$TMP/java-api.xmq" "$@" \
        :transform web/resources/genjavaapi.xslq \
                   date="$TODAY" \
                   examples="$(pwd)/examples/java/examples.xmq" \

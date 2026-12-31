@@ -18,6 +18,7 @@ import java.util.function.IntPredicate;
 import org.libxmq.imp.Env;
 import org.libxmq.imp.JsonParser;
 import org.libxmq.imp.xml.XmlAttr;
+import org.libxmq.imp.xml.FilePermissions;
 import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlEntityExpander;
@@ -773,6 +774,8 @@ public final class XPath31
         public Long randomSeed;
         /** fn:transform, null when it is not available (FOXT0004). */
         public Transform transform;
+        /** The files and environment variables that can be read, null for all. */
+        public FilePermissions permissions;
 
         /** The URI is read from the local file. */
         public void addResource(String uri, String file)
@@ -821,6 +824,7 @@ public final class XPath31
             s.now = now;
             s.randomSeed = randomSeed;
             s.transform = transform;
+            s.permissions = permissions;
             return s;
         }
     }
@@ -7992,6 +7996,7 @@ public final class XPath31
             else if (href.startsWith("file:")) file = href.substring(5);
             else throw raise("FOUT1170", "the resource \"" + href + "\" cannot be read, only local files can be read");
         }
+        permitReading(c, "resource", href, file);
         byte[] raw = file.isEmpty() ? null : readFile(file);
         if (raw == null) throw raise("FOUT1170", "the resource \"" + href + "\" cannot be read");
         Decoder d = new Decoder(raw);
@@ -8936,6 +8941,13 @@ public final class XPath31
         return file.indexOf(0) >= 0 ? file.substring(0, file.indexOf(0)) : file;
     }
 
+    /** Raise when the file of the document or resource href is not permitted (XP3_REFUSED). */
+    private static void permitReading(Ctx c, String what, String href, String file)
+    {
+        if (FilePermissions.permitsReading(c.settings.permissions, FilePermissions.Kind.DOCUMENT, file)) return;
+        throw raise(what.equals("document") ? "FODC0002" : "FOUT1170", "the " + what + " \"" + href + "\" cannot be read without --permit-reading-files");
+    }
+
     /** The bytes of a file, null when it cannot be read. */
     // xp3_read_file
     private static byte[] readFile(String file)
@@ -9049,7 +9061,7 @@ public final class XPath31
             if (url != null && !url.isEmpty() && (url.equals(href) || absoluteUri(c, url).equals(uri))) return c.contextDoc;
         }
         XmlDocument dom;
-        if (c.host != null && c.host.loads())
+        if (c.host != null && c.host.loads() && FilePermissions.usesLoader(c.settings.permissions, uri))
         {
             // The host reads every document, also those that are not files.
             dom = c.host.load(uri);
@@ -9060,6 +9072,7 @@ public final class XPath31
         {
             if (file == null) file = uriFile(c, href, uri);
             if (file == null) throw raise("FODC0002", "the document \"" + href + "\" cannot be read, only local files can be read");
+            permitReading(c, "document", href, file);
             byte[] text = readFile(file);
             if (text == null) throw raise("FODC0002", "the document \"" + href + "\" cannot be read");
             try
@@ -9137,6 +9150,7 @@ public final class XPath31
         String uri = absoluteUri(c, href);
         if (!uriAbsolute(uri) && c.st.baseUri != null) throw raise("FOUT1170", "the URI \"" + href + "\" cannot be made absolute");
         String file = uriFile(c, href, uri);
+        if (file != null) permitReading(c, "resource", href, file);
         byte[] s = file != null ? readFile(file) : null;
         if (s == null)
         {
@@ -9410,13 +9424,22 @@ public final class XPath31
             }
             case FN_ENVIRONMENT_VARIABLE:
             {
-                String v = Env.get(argStringOne(c, a, 0, f));
+                String name = argStringOne(c, a, 0, f);
+                if (!FilePermissions.permitsEnvVar(c.settings.permissions, name))
+                {
+                    System.err.print("xmq: the environment variable " + name + " cannot be read without --permit-env-var=" + name + "\n");
+                    return new Seq();
+                }
+                String v = Env.get(name);
                 return v != null ? stringResult(v) : new Seq();
             }
             case FN_AVAILABLE_ENVIRONMENT_VARIABLES:
             {
                 Seq r = new Seq();
-                for (String name : Env.all().keySet()) r.it.add(stringItem(STRING, name));
+                for (String name : Env.all().keySet())
+                {
+                    if (FilePermissions.permitsEnvVar(c.settings.permissions, name)) r.it.add(stringItem(STRING, name));
+                }
                 // Sorted, the order of the environment means nothing.
                 r.it.sort((x, y) -> compareCodePoints(x.s, y.s));
                 return r;

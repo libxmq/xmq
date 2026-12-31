@@ -100,6 +100,13 @@ public final class XPath31Host
         return c;
     }
 
+    /** The permissions of the settings of the context, null for all. */
+    // xp3_ctx_permissions
+    public static org.libxmq.imp.xml.FilePermissions permissions(Ctx c)
+    {
+        return c.settings.permissions;
+    }
+
     // xp3_ctx_new
     static void setUp(Ctx c, Settings settings, Host host)
     {

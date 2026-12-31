@@ -62,6 +62,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include"parts/lang.h"
 #include"parts/ixml.h"
 #include"parts/membuffer.h"
+#include"parts/permissions.h"
 #include"parts/stack.h"
 #include"parts/text.h"
 #include"parts/vector.h"
@@ -8901,6 +8902,7 @@ struct XMQXslt
     char **params;            // name, xpath value pairs, NULL terminated.
     size_t num_params;
     char *output_dir;         // Of xsl:result-document, NULL for the current directory.
+    XMQPermissions *permissions; // A copy of those in the settings, never NULL.
 };
 
 static void xmq_xslt_message(void *user_data, const char *message)
@@ -8918,7 +8920,8 @@ static XmlDom *xmq_xslt_loader(void *user_data, const char *uri, XmlLibxslt1Load
     XMQDoc *doq = NULL;
     // document('') of a stylesheet without url: the stylesheet itself.
     if (type == XML_LIBXSLT1_LOAD_DOCUMENT && (!uri || !*uri) && x->style) return xml_libxslt1_copy_stylesheet_doc(x->style);
-    if (x->settings.loader)
+    bool uses_loader = x->settings.loader && xmq_permissions_uses_loader(x->permissions, uri);
+    if (uses_loader)
     {
         doq = x->settings.loader(x->settings.loader_user_data, uri);
     }
@@ -8939,6 +8942,16 @@ static XmlDom *xmq_xslt_loader(void *user_data, const char *uri, XmlLibxslt1Load
             if (f) fclose(f);
             else unescaped = xml_uri_unescape_string(path, -1, NULL);
         }
+        XmqReadKind kind = type == XML_LIBXSLT1_LOAD_DOCUMENT ? XMQ_READ_DOCUMENT : XMQ_READ_INCLUDE;
+        if (!xmq_permits_reading(x->permissions, kind, unescaped ? unescaped : path))
+        {
+            xmq_xslt_message(x, "xmq: ");
+            xmq_xslt_message(x, unescaped ? unescaped : path);
+            xmq_xslt_message(x, " cannot be read without --permit-reading-files\n");
+            free(unescaped);
+            xmqFreeDoc(doq);
+            return NULL;
+        }
         bool parsed = xmq_parse_file_with_type(doq, unescaped ? unescaped : path, NULL, XMQ_CONTENT_DETECT, XMQ_FLAG_TRIM_NONE);
         free(unescaped);
         if (!parsed)
@@ -8951,11 +8964,21 @@ static XmlDom *xmq_xslt_loader(void *user_data, const char *uri, XmlLibxslt1Load
     }
     if (!doq) return NULL;
     XmlDom *dom = xmq_take_dom(doq, uri);
-    if (x->settings.loader) xml_dom_set_url(dom, uri);
+    if (uses_loader) xml_dom_set_url(dom, uri);
     xmqFreeDoc(doq);
     return dom;
 }
 
+/** Whether xsl:document (XSLT 1.1) can write the file. */
+static bool xmq_xslt_may_write(void *user_data, const char *file)
+{
+    XMQXslt *x = (XMQXslt*)user_data;
+    if (xmq_permits_writing(x->permissions, file, NULL)) return true;
+    xmq_xslt_message(x, "xmq: ");
+    xmq_xslt_message(x, file);
+    xmq_xslt_message(x, " cannot be written without --permit-writing-files\n");
+    return false;
+}
 
 /** Free the messages, or keep them as the error of the document when it failed. */
 static void xmq_xslt_end_messages(XMQXslt *x, XMQDoc *failed)
@@ -9045,6 +9068,7 @@ static bool xmq_compile_xslt30(XMQXslt *x, XMQDoc *stylesheet, XmlDom *dom)
 {
     Xslt30Settings xs;
     memset(&xs, 0, sizeof(xs));
+    xs.permissions = x->permissions;
     if (x->settings.loader)
     {
         xs.loader = xmq_xslt30_loader;
@@ -9058,6 +9082,7 @@ static bool xmq_compile_xslt30(XMQXslt *x, XMQDoc *stylesheet, XmlDom *dom)
         XmlDom *d = p ? xmq_get_dom(p) : NULL;
         const char *url = d ? xmq_doc_base_url(p, d) : NULL;
         if (url && !xml_dom_url(d)) xml_dom_set_url(d, url);
+        xmq_permissions_add_named(x->permissions, url);
         packages[xs.num_packages++] = d;
     }
     xs.packages = packages;
@@ -9268,6 +9293,14 @@ static bool xmq_xslt30_store(XMQXslt *x, Xslt30Run *r, const Xslt30Result *first
             ok = false;
         }
     }
+    for (i = 0; ok && i < n; i++)
+    {
+        if (!out[i].file || xmq_permits_writing(x->permissions, out[i].file, x->output_dir)) continue;
+        xmq_xslt_message(x, "error: cannot write ");
+        xmq_xslt_message(x, out[i].file);
+        xmq_xslt_message(x, " without --permit-writing-files or --output-dir\n");
+        ok = false;
+    }
     i = 0;
     for (const Xslt30Result *d = first; d && ok; d = d->next, i++)
     {
@@ -9312,6 +9345,8 @@ static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
     // are only kept during the compile.
     Xslt30Settings compile;
     memset(&compile, 0, sizeof(compile));
+    compile.permissions = x->permissions;
+    start.xpath.permissions = x->permissions;
     if (x->settings.loader)
     {
         start.loader = xmq_xslt30_doc_loader;
@@ -9335,6 +9370,7 @@ static XMQDoc *xmq_transform_xslt30(XMQXslt *x, XMQDoc *doc, XmlDom *source)
     start.params = params;
     // The documents of the source have a base url, which can be a file name.
     const char *base = xmq_doc_base_url(doc, source);
+    xmq_permissions_set_source(x->permissions, base);
     char *old_url = xml_dom_url(source) ? strdup(xml_dom_url(source)) : NULL;
     if (base) xml_dom_set_url(source, base);
 
@@ -9407,6 +9443,14 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
     XMQXslt *x = (XMQXslt*)calloc(1, sizeof(XMQXslt));
     if (!x) return XMQ_ERROR_OOM;
     if (settings) x->settings = *settings;
+    x->permissions = xmq_permissions_copy(x->settings.permissions);
+    x->settings.permissions = NULL;
+    if (!x->permissions)
+    {
+        free(x);
+        return XMQ_ERROR_OOM;
+    }
+    xmq_permissions_add_named(x->permissions, xmq_doc_base_url(stylesheet, src));
     if (xmq_xslt_is_later(src))
     {
 #ifdef XML_XSLT30_MODULE
@@ -9417,9 +9461,11 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
             *xslt = x;
             return XMQ_OK;
         }
+        xmqFreePermissions(x->permissions);
         free(x);
         return XMQ_ERROR_XSLT_COMPILE;
 #else
+        xmqFreePermissions(x->permissions);
         free(x);
         xmq_set_doc_error_excluded(stylesheet, "xslt30", "XMQ_NO_XSLT30");
         return XMQ_ERROR_EXCLUDED_FROM_BUILD;
@@ -9448,6 +9494,8 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
     xs.message_user_data = x;
     xs.loader = xmq_xslt_loader;
     xs.loader_user_data = x;
+    xs.may_write = xmq_xslt_may_write;
+    xs.may_write_user_data = x;
     x->messages = new_membuffer();
     x->style = xml_libxslt1_compile(dom, &xs);
     if (!x->style)
@@ -9455,6 +9503,7 @@ XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt 
         xml_dom_free(dom);
         xmq_set_doc_error(stylesheet, x->messages);
         x->messages = NULL;
+        xmqFreePermissions(x->permissions);
         free(x);
         return XMQ_ERROR_XSLT_COMPILE;
     }
@@ -9541,7 +9590,15 @@ XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result)
 #endif
     xslt->messages = new_membuffer();
     int type = XML_LIBXSLT1_OUTPUT_XML;
+    xmq_permissions_set_source(xslt->permissions, xmq_doc_base_url(doc, source));
+    xmq_permissions_take_refused(xslt->permissions);
     XmlDom *res = xml_libxslt1_apply_stylesheet(xslt->style, source, (const char**)xslt->params, &type);
+    if (xmq_permissions_take_refused(xslt->permissions))
+    {
+        // In XSLT 1.0 a document that cannot be read is only a warning, but a refused file is an error.
+        xml_dom_free(res);
+        res = NULL;
+    }
     xmq_xslt_end_messages(xslt, res ? NULL : doc);
     if (!res) return XMQ_ERROR_XSLT_TRANSFORM;
     *result = xmq_xslt_result(res, type == XML_LIBXSLT1_OUTPUT_HTML ? XMQ_CONTENT_HTML :
@@ -9572,6 +9629,7 @@ void xmqFreeXslt(XMQXslt *xslt)
     for (size_t i = 0; i < 2 * xslt->num_params; i++) free(xslt->params[i]);
     free(xslt->params);
     free(xslt->output_dir);
+    xmqFreePermissions(xslt->permissions);
     if (xslt->messages) free_membuffer_and_free_content(xslt->messages);
     free(xslt);
 }
@@ -9629,6 +9687,7 @@ struct XMQXsd
     XmlDom *dom;               // The copy of the schema document, used by the schema.
     XMQXsdSettings settings;
     MemBuffer *messages;       // The messages of the current compilation or validation.
+    XMQPermissions *permissions; // A copy of those in the settings, never NULL.
 };
 
 static void xmq_xsd_deliver(XMQXsd *x, const char *message, bool is_warning)
@@ -9679,6 +9738,26 @@ static void xmq_xsd_structured(void *ctx, const XmlXsd10Error *err)
     free(m);
 }
 
+/** Whether a schema can be read, for xs:include, xs:import and xs:redefine. */
+static bool xmq_xsd_may_read(void *user_data, const char *file)
+{
+    XMQXsd *x = (XMQXsd*)user_data;
+    if (xmq_permits_reading(x->permissions, XMQ_READ_INCLUDE, file)) return true;
+    const char *why = "cannot be read without --permit-reading-files";
+    size_t n = strlen(file) + strlen(why) + 10;
+    char *message = (char*)malloc(n);
+    if (!message) return false;
+    snprintf(message, n, "xmq: %s %s\n", file, why);
+    if (x->settings.message_callback) xmq_xsd_deliver(x, message, false);
+    else
+    {
+        fputs(message, stderr);
+        if (x->messages) membuffer_append(x->messages, message);
+    }
+    free(message);
+    return false;
+}
+
 static XmlDom *xmq_xsd_loader(void *user_data, const char *uri)
 {
     XMQXsd *x = (XMQXsd*)user_data;
@@ -9698,6 +9777,13 @@ XMQStatus xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings, XMQXsd **xsd)
     XMQXsd *x = (XMQXsd*)calloc(1, sizeof(XMQXsd));
     if (!x) return XMQ_ERROR_OOM;
     if (settings) x->settings = *settings;
+    x->permissions = xmq_permissions_copy(x->settings.permissions);
+    x->settings.permissions = NULL;
+    if (!x->permissions)
+    {
+        free(x);
+        return XMQ_ERROR_OOM;
+    }
     // A copy of the schema document, it must live as long as the schema.
     x->dom = xml_dom_new();
     if (xml_dom_version(src)) xml_dom_set_version(x->dom, xml_dom_version(src));
@@ -9705,6 +9791,7 @@ XMQStatus xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings, XMQXsd **xsd)
     // Relative uris in the schema (include, import, redefine) are resolved against its base url.
     const char *base = xmq_doc_base_url(schema, src);
     if (base) xml_dom_set_url(x->dom, base);
+    xmq_permissions_add_named(x->permissions, base);
     for (XMQNode *c = xml_node_first_child(xml_dom_document(src)); c; c = xml_node_next(c))
     {
         XMQNode *copy = xml_node_copy(x->dom, c, true);
@@ -9717,14 +9804,22 @@ XMQStatus xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings, XMQXsd **xsd)
         if (x->settings.message_callback) xml_xsd10_set_parser_errors(pctxt, xmq_xsd_error, xmq_xsd_warning, x);
         else xml_xsd10_set_parser_structured_errors(pctxt, xmq_xsd_structured, x);
         if (x->settings.loader) xml_xsd10_set_resource_loader(pctxt, xmq_xsd_loader, x);
+        xml_xsd10_set_may_read(pctxt, xmq_xsd_may_read, x);
         x->schema = xml_xsd10_parse(pctxt);
         xml_xsd10_free_parser_ctxt(pctxt);
+    }
+    if (xmq_permissions_take_refused(x->permissions))
+    {
+        // An import that cannot be read is only a warning, but a refused file is an error.
+        xml_xsd10_free(x->schema);
+        x->schema = NULL;
     }
     if (!x->schema)
     {
         xmq_set_doc_error(schema, x->messages);
         x->messages = NULL;
         xml_dom_free(x->dom);
+        xmqFreePermissions(x->permissions);
         free(x);
         return XMQ_ERROR_XSD_COMPILE;
     }
@@ -9777,6 +9872,7 @@ void xmqFreeXsd(XMQXsd *xsd)
     xml_xsd10_free(xsd->schema);
     if (xsd->dom) xml_dom_free(xsd->dom);
     if (xsd->messages) free_membuffer_and_free_content(xsd->messages);
+    xmqFreePermissions(xsd->permissions);
     free(xsd);
 }
 
@@ -9819,6 +9915,7 @@ void xmqFreeXsd(XMQXsd *xsd)
 #include"parts/hashmap.c"
 #include"parts/stack.c"
 #include"parts/membuffer.c"
+#include"parts/permissions.c"
 #include"parts/ixml.c"
 #include"parts/json.c"
 #include"parts/yaml.c"

@@ -3578,7 +3578,6 @@ static bool xslt_save_result_to(MemBuffer *buf, XmlDom *result, XmlLibxslt1Style
 /** Port of xsltSaveResultToFilename: save a result document (xsl:document), -1 on failure. */
 static int xslt_save_result_to_filename(XmlLibxslt1Transform *t, const char *filename, XmlDom *res, XmlLibxslt1Stylesheet *style, bool append)
 {
-    (void)t;
     if (!filename || !res || !style) return -1;
     if (!xml_node_first_child(xml_dom_document(res))) return 0;
     size_t len = 0;
@@ -3588,6 +3587,12 @@ static int xslt_save_result_to_filename(XmlLibxslt1Transform *t, const char *fil
     {
         path += 7;
         if (!strncmp(path, "localhost/", 10)) path += 9;
+    }
+    const XmlLibxslt1Settings *settings = &t->style->settings;
+    if (settings->may_write && !settings->may_write(settings->may_write_user_data, path))
+    {
+        free(out);
+        return -1;
     }
     FILE *f = fopen(path, append ? "ab" : "wb");
     int ret = -1;

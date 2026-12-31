@@ -332,7 +332,8 @@ sums {
 ## 7. Text that is not marked up
 
 [xsl:analyze-string](https://www.w3.org/TR/xslt-30/#analyze-string) splits a text with a regular expression, and
-`unparsed-text-lines` reads a text file. This is `log.txt`:
+`unparsed-text-lines` reads a text file. A stylesheet can only read files in the directories of
+`--permit-reading-files=DIR:DIR`, and include and import those in its own directory. This is `log.txt`:
 
 ```
 2024-12-07 ERROR disk full
@@ -368,7 +369,7 @@ xsl:stylesheet(version     = 3.0
 ```
 
 ```
-$ xmq -i r :transform log.xslq file=log.txt
+$ xmq --permit-reading-files=. -i r :transform log.xslq file=log.txt
 errors {
     error(date = 2024-12-07) = 'disk full'
     error(date = 2024-12-08) = 'no paper'
@@ -380,8 +381,8 @@ A relative uri is resolved against the stylesheet, here they are in the same dir
 
 ## 8. Several results
 
-[xsl:result-document](https://www.w3.org/TR/xslt-30/#result-documents) writes a file. They are written below the current directory, or
-below `--output-dir`, and only when the whole transform succeeds. This is `split.xslq`:
+[xsl:result-document](https://www.w3.org/TR/xslt-30/#result-documents) writes a file. They are written below
+`--output-dir`, or below the current directory when it is permitted with `--permit-writing-files=.`, and only when the whole transform succeeds. This is `split.xslq`:
 
 ```
 xsl:stylesheet(version     = 3.0
@@ -567,7 +568,7 @@ answer {
 `:select3`. The result is a map, where `output` is the principal result:
 
 ```
-$ xmq books.xmq :select3 'transform(map { "stylesheet-location": "titles.xslq", "source-node": / })?output//li[1]'
+$ xmq --permit-reading-files=. books.xmq :select3 'transform(map { "stylesheet-location": "titles.xslq", "source-node": / })?output//li[1]'
 li = 'Animal Farm (1945)'
 ```
 
