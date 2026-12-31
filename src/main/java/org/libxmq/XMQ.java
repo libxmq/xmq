@@ -98,6 +98,12 @@ public class XMQ
      */
     public XMQDoc parseBuffer(String buffer, InputSettings is) throws ParseException
     {
+        if (is != null && is.getTrimNone())
+        {
+            // Below xml is read as a fragment in xmq, without the whitespace between its elements.
+            XmlDocument xml = XMQParseIntoDOM.parseXmlWithBlanks(buffer);
+            if (xml != null) return xml;
+        }
         XMQParseIntoDOM pa = new XMQParseIntoDOM();
         if (is != null) pa.setImplicitRoot(is.getImplicitRoot());
         pa.parse(buffer, "buffer");

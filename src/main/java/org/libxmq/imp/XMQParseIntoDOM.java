@@ -41,6 +41,7 @@ import org.libxmq.imp.xml.XmlPI;
 import org.libxmq.imp.xml.XmlParseException;
 import org.libxmq.imp.xml.XmlParser;
 import org.libxmq.imp.xml.XmlText;
+import org.libxmq.imp.xml.XmlTrim;
 
 /**
  * Parses xmq into the xmq DOM. This is a port of the parse callbacks in the
@@ -371,6 +372,27 @@ public class XMQParseIntoDOM extends XMQParser
                 if (next == null) i = i.parent();
             }
             i = next;
+        }
+    }
+
+    /**
+     * Parse a whole xml document and keep all its whitespace, like --trim=none.
+     * @param content The content.
+     * @return The document, or null when it is not xml, or not well formed.
+     */
+    public static XmlDocument parseXmlWithBlanks(String content)
+    {
+        if (!Main.detect_content_type(content).equals("xml")) return null;
+        try
+        {
+            XmlDocument doc = XmlParser.parse(content, null, XmlParser.NOCDATA);
+            XmlTrim.fixupCommentsAfterReadin(doc);
+            doc.setUrl(null);
+            return doc;
+        }
+        catch (XmlParseException e)
+        {
+            return null;
         }
     }
 

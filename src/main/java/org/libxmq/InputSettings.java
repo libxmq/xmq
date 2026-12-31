@@ -28,7 +28,7 @@ package org.libxmq;
  *
  * <p>Example:</p>
  * <pre>{@code
- * InputSettings is = new InputSettings().setImplicitRoot("config").setTrimNone();
+ * InputSettings is = new InputSettings().setImplicitRoot("config").setTrimNone(true);
  * }</pre>
  */
 
@@ -81,7 +81,7 @@ public class InputSettings
     }
 
     /**
-     * Disable whitespace trimming using the xmq heuristic when loading xml/html.
+     * Disable whitespace trimming when loading xml.
      *
      * @param b True means keep all whitespace as-is.
      * @return this {@code OutputSettings} instance, for method chaining
