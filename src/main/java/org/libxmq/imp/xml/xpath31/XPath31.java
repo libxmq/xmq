@@ -9857,13 +9857,15 @@ public final class XPath31
     // xp3_evaluate
     static Seq evaluate(String expr, XmlNode context, Settings settings)
     {
-        return evaluate(new Ctx(), expr, context, settings != null ? settings : new Settings());
+        if (settings == null) settings = new Settings();
+        return evaluate(new Ctx(), compileWithVariables(expr, settings), context, settings);
     }
 
-    /** Evaluate the expression as above and make the items of its result, a map or an array is an
-        element in the json mapping of xmq with maps_as_elements. */
-    // xp3_evaluate
-    static List<XPath31Query.Item> evaluateResult(String expr, XmlNode context, Settings settings, boolean mapsAsElements)
+    /** Evaluate the compiled expression (compileWithVariables) and make the items of its result, a map or an
+        array is an element in the json mapping of xmq with maps_as_elements. When one of them cannot be an
+        element it has neither a node nor a string, and the result has the error. */
+    // xp3_query_run
+    static XPath31Query.Result evaluateResult(Expr expr, XmlNode context, Settings settings, boolean mapsAsElements)
     {
         try
         {
@@ -9874,28 +9876,50 @@ public final class XPath31
             // The values of the evaluation are garbage now, so there is memory for the message.
             throw raise("XPDY0130", "out of memory");
         }
+        catch (StackOverflowError e)
+        {
+            // The stack of the thread is smaller than what the limit needs.
+            throw raise("XPDY0130", "the result nests too deeply");
+        }
     }
 
     // xp3_make_result
-    private static List<XPath31Query.Item> makeResult(String expr, XmlNode context, Settings settings, boolean mapsAsElements)
+    private static XPath31Query.Result makeResult(Expr expr, XmlNode context, Settings settings, boolean mapsAsElements)
     {
         Ctx c = new Ctx();
         Seq s = evaluate(c, expr, context, settings);
-        c.depth = 0;
-        List<XPath31Query.Item> result = new ArrayList<>();
+        List<XPath31Query.Item> items = new ArrayList<>();
+        XPath31Error elementError = null;
         for (Item it : s.it)
         {
             XmlNode node = it.t == NODE ? it.n : null;
-            if (mapsAsElements && (it.t == MAP || it.t == ARRAY))
+            boolean element = mapsAsElements && (it.t == MAP || it.t == ARRAY);
+            if (element && elementError == null)
             {
-                XmlDocument dom = XmlDomApi.domNew();
-                node = XmlDomApi.nodeNewElement(dom, "_", null);
-                XmlDomApi.nodeAppendChild(XmlDomApi.domDocument(dom), node);
-                resultJsonItem(c, dom, node, it);
+                try
+                {
+                    node = resultElement(c, it);
+                }
+                catch (XPath31Error e)
+                {
+                    elementError = e;
+                }
             }
-            result.add(new XPath31Query.Item(node, node == null ? resultString(it) : null, typeName(it.t)));
+            items.add(new XPath31Query.Item(node, node == null && !element ? resultString(it) : null, typeName(it.t)));
         }
-        return result;
+        return new XPath31Query.Result(items, elementError);
+    }
+
+    /** The element of the map or the array it. */
+    // xp3_result_elements
+    private static XmlNode resultElement(Ctx c, Item it)
+    {
+        c.depth = 0;
+        XmlDocument dom = XmlDomApi.domNew();
+        XmlNode e = XmlDomApi.nodeNewElement(dom, "_", null);
+        XmlDomApi.nodeAppendChild(XmlDomApi.domDocument(dom), e);
+        resultJsonItem(c, dom, e, it);
+        return e;
     }
 
     /** Fill the element e with the single item it in the json mapping of xmq (maps_as_elements). */
@@ -9968,9 +9992,9 @@ public final class XPath31
         c.depth--;
     }
 
-    private static Seq evaluate(Ctx c, String expr, XmlNode context, Settings settings)
+    // xp3_query_eval
+    private static Seq evaluate(Ctx c, Expr e, XmlNode context, Settings settings)
     {
-        Expr e = compileWithVariables(expr, settings);
         Externals ext = new Externals(settings);
         XPath31Host.setUp(c, settings, ext);
         ext.values = new Seq[settings.variables.size()];

@@ -1976,21 +1976,6 @@ final class Cli
         return true;
     }
 
-    /** The path as a URI path: backslashes become slashes and the characters that a URI does not
-        allow are escaped (select3_uri_path). */
-    static String uriPath(String path)
-    {
-        StringBuilder b = new StringBuilder();
-        for (byte x : path.getBytes(StandardCharsets.UTF_8))
-        {
-            char ch = x == '\\' ? '/' : (char)(x & 0xFF);
-            boolean plain = isAsciiAlnum(ch) || "-._~/:!$&'()*+,;=@".indexOf(ch) >= 0;
-            if (plain) b.append(ch);
-            else b.append(String.format("%%%02X", (int)ch));
-        }
-        return b.toString();
-    }
-
     private static boolean isAsciiAlnum(char ch)
     {
         return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
@@ -2032,10 +2017,10 @@ final class Cli
         }
         for (var e : c.param_docs.entrySet()) q.addDocument(e.getKey(), e.getValue());
         String cwd = System.getProperty("user.dir");
-        String base = "file://" + (cwd.startsWith("/") ? "" : "/") + uriPath(cwd);
+        String base = "file://" + (cwd.startsWith("/") ? "" : "/") + XPath31Query.uriPath(cwd);
         q.setStaticContext(base.endsWith("/") ? base : base + "/", default_collation, defaultElementNamespace(doc));
         // The input document has the URI of its file during the evaluation.
-        doc.setUrl(source.equals("-i argument") || source.equals("stdin") ? null : uriPath(source));
+        doc.setUrl(source.equals("-i argument") || source.equals("stdin") ? null : XPath31Query.uriPath(source));
         String xpath = c.args.get(0);
         try
         {
@@ -2044,26 +2029,12 @@ final class Cli
         catch (XPath31Error e)
         {
             if (e.notImplemented) throw fail("xmq: " + c.name + " does not implement " + e.text + " yet");
-            if (e.line == 0) throw fail("XPath error : " + e.code + " " + e.text);
-            // Like the error of select, the line of the expression with a ^ below the error.
-            String line = xpath.split("\n", -1)[e.line - 1];
-            throw fail("XPath error : " + e.code + " " + e.text + "\n" + line + "\n" + " ".repeat(e.col - 1) + "^");
+            throw fail(XPath31Query.message(e, xpath));
         }
         finally
         {
             doc.setUrl(null);
         }
-    }
-
-    /** Copy n, or the children of a document node, the last child first (cli_copy_backwards). */
-    static void copyBackwards(XmlDocument out, List<XmlNode> copies, XmlNode n)
-    {
-        if (nodeKind(n) != DOCUMENT)
-        {
-            copies.add(nodeCopy(out, n, true));
-            return;
-        }
-        for (XmlNode c = nodeLastChild(n); c != null; c = nodePrev(c)) copies.add(nodeCopy(out, c, true));
     }
 
     /** select3 xpath: a new document with the result, like cmd_select3 in xmq-cli.c. */
@@ -2075,38 +2046,7 @@ final class Cli
         {
             if (it.node == null && it.type.equals("function(*)")) throw fail("xmq: select3 cannot put a function in the result");
         }
-        // The items are handled from the last to the first, so that a selected node is taken out of
-        // the copy of a selected ancestor. The same node can be selected twice.
-        XmlDocument out = new XmlDocument();
-        List<XmlNode> copies = new ArrayList<>();
-        for (int i = items.size() - 1; i >= 0; i--)
-        {
-            XmlNode n = items.get(i).node;
-            if (n == null)
-            {
-                // A run of adjacent atomic values becomes one text with the values separated by a
-                // space, as in the sequence normalization of serialization 3.1.
-                int first = i;
-                while (first > 0 && items.get(first - 1).node == null) first--;
-                StringBuilder b = new StringBuilder();
-                for (int j = first; j <= i; j++) b.append(j > first ? " " : "").append(items.get(j).string);
-                copies.add(nodeNewText(out, b.toString()));
-                i = first;
-            }
-            else if (nodeKind(n) == ATTRIBUTE)
-            {
-                XmlNode e = nodeNewElement(out, nodeName(n), null);
-                for (XmlNode k = nodeFirstChild(n); k != null; k = nodeNext(k)) nodeAppendChild(e, nodeCopy(out, k, true));
-                copies.add(e);
-            }
-            else if (nodeKind(n) != NAMESPACE)
-            {
-                copyBackwards(out, copies, n);
-                if (nodeKind(n) != DOCUMENT && nodeParent(n) != null) nodeUnlink(n);
-            }
-        }
-        for (int i = copies.size() - 1; i >= 0; i--) out.appendRaw(copies.get(i));
-        return out;
+        return XPath31Query.toDocument(items);
     }
 
     /** Every item of the result must be a node, else the error names the first other item

@@ -800,7 +800,20 @@ public final class XmlDomApi
      */
     public static XmlNode nodeCopy(XmlDocument dom, XmlNode node, boolean deep)
     {
-        return copyInternal(dom, node, deep, new IdentityHashMap<>());
+        return copyInternal(dom, node, deep, new IdentityHashMap<>(), null);
+    }
+
+    /**
+     * Deep copy a node without the nodes inside it, other than attributes, that skip is true for
+     * (xml_node_copy_without).
+     * @param dom The document of the copy.
+     * @param node The node.
+     * @param skip The nodes to leave out.
+     * @return The copy, which has no parent.
+     */
+    public static XmlNode nodeCopyWithout(XmlDocument dom, XmlNode node, java.util.function.Predicate<XmlNode> skip)
+    {
+        return copyInternal(dom, node, true, new IdentityHashMap<>(), skip);
     }
 
     private static XmlNs mapNs(IdentityHashMap<XmlNs, XmlNs> map, XmlNs ns)
@@ -810,7 +823,8 @@ public final class XmlDomApi
         return m != null ? m : ns;
     }
 
-    private static XmlNode copyInternal(XmlDocument dom, XmlNode node, boolean deep, IdentityHashMap<XmlNs, XmlNs> map)
+    private static XmlNode copyInternal(XmlDocument dom, XmlNode node, boolean deep, IdentityHashMap<XmlNs, XmlNs> map,
+                                        java.util.function.Predicate<XmlNode> skip)
     {
         XmlNode n;
         switch (node.type())
@@ -829,7 +843,7 @@ public final class XmlDomApi
             to.doc_ = dom;
             for (XmlAttr a : from.attributes())
             {
-                XmlAttr na = (XmlAttr)copyInternal(dom, a, true, map);
+                XmlAttr na = (XmlAttr)copyInternal(dom, a, true, map, null);
                 na.parent_ = to;
                 to.attributes_.add(na);
             }
@@ -882,7 +896,8 @@ public final class XmlDomApi
         {
             for (XmlNode c = node.children_; c != null; c = c.next_)
             {
-                XmlNode nc = copyInternal(dom, c, true, map);
+                if (skip != null && skip.test(c)) continue;
+                XmlNode nc = copyInternal(dom, c, true, map, skip);
                 // The declarations of a dtd copy are registered, so that its entities are found.
                 if (n instanceof XmlDtd td && nc instanceof XmlEntityDecl ed) td.addEntity(ed);
                 else if (n instanceof XmlDtd td && nc instanceof XmlDtdDecl dd) td.addDecl(dd);

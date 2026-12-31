@@ -65,7 +65,10 @@ public class XMQ
     public XMQDoc parseFile(Path file, InputSettings is) throws IOException, ParseException
     {
         String buffer = Files.readString(file, StandardCharsets.UTF_8);
-        return parseBuffer(buffer, is);
+        XMQDoc doc = parseBuffer(buffer, is);
+        // An XPath 3.1 expression can ask for the uri of the document, and read its file.
+        ((XmlDocument)doc).setUrl(file.toString());
+        return doc;
     }
 
     /**
@@ -98,7 +101,10 @@ public class XMQ
         XMQParseIntoDOM pa = new XMQParseIntoDOM();
         if (is != null) pa.setImplicitRoot(is.getImplicitRoot());
         pa.parse(buffer, "buffer");
-        return pa.doc();
+        // A buffer has no file.
+        XmlDocument doc = pa.doc();
+        if (doc != null) doc.setUrl(null);
+        return doc;
     }
 
     /**

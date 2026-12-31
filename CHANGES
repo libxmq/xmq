@@ -9,6 +9,7 @@ XMQXsdSettings, NULL settings permit nothing.
 
 XPath 3.1 can now be used from C: xmqSelect3 gives an XMQSequence of nodes, atomic values,
 maps, arrays and functions, with parameters, namespaces... in an XMQXPath3. See doc/C_API.md.
+In Java Query.select3 gives a Sequence of Items, with an XPath3 for the settings.
 
 ATTENTION! New command line syntax. A command now starts with a colon:
     xmq pom.xml :select //dependency :to-json

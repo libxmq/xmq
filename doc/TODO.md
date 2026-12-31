@@ -458,19 +458,6 @@ xmq --ixml-fail-silent --ixml=g.ixml -i x; echo $?     # 0
 xmqj --ixml-fail-silent --ixml=g.ixml -i x; echo $?    # 1, as without the option
 ```
 
-## A public api for XPath 3.1 in Java
-
-C has `xmqSelect3` (`xmq.h`, `parts/select3.c`). In Java XPath 3.1 can only be used through the commands `:select3`, `:delete3`, `:replace3` and
-`:for-each3`, the public `Query.select` and the getters have only XPath 1.0:
-
-```java
-query.select("sort(//a)")    // BadXPathException, Unregistered function: sort
-```
-
-The evaluator exists but is internal, `XPath31Query` in `org.libxmq.imp.xml.xpath31`. Add the same api as in C (D167): `Query.select3(xpath, XPath3)`,
-where `XPath3` holds what `XMQXPath3` does, `Sequence` with typed items, `Permissions`, and `code()` in `BadXPathException`. The cases are
-in `tests/test_017_select3.c`.
-
 ## A public api for transforms in Java, and additions to that in C
 
 Java can only transform with the command `:transform`, C has `xmqCompileXslt` and `xmqTransform` for XSLT 1.0 and 3.0. Add a public class `Xslt`

@@ -957,3 +957,8 @@ Stylesheets, XPath 3.1 expressions and schemas read and write no files without `
 
 `xmqSelect3` with `XMQXPath3` and `XMQSequence` (`parts/select3.c`), also in the wasm wrapper. The commands `:select3`, `:delete3`,
 `:replace3` and `:for-each3` use it. `tests/test_017_select3.c` tests it.
+
+## 2026-12-31 XPath 3.1 in the Java api
+
+`Query.select3` with `XPath3`, `Sequence`, `Item` and `Permissions`, and `BadXPathException.code()`. `:select3` of `xmqj` shares the code
+(`XPath31Query`). `tests/java/Select3Tests.java` has the cases of the C test. A document parsed from a file now knows its file.

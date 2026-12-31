@@ -134,6 +134,35 @@ public class Query
     }
 
     /**
+       Evaluate an XPath 3.1 expression with the query node as the context item, like xmqSelect3 in the C api.
+       The other functions use XPath 1.0. Iterate over the items with a for loop:
+       <pre>
+       for (Item name : query.select3("sort(distinct-values(//author))")) { ... }
+       </pre>
+       An expression that nests deeper than the stack of the thread allows is the error XPDY0130. One thread at a
+       time can evaluate expressions on a document.
+       @param xpath The expression.
+       @return The items of the result.
+       @throws BadXPathException if the expression cannot be compiled or evaluated, code() is the reason.
+    */
+    public Sequence select3(String xpath) throws BadXPathException
+    {
+        return select3(xpath, null);
+    }
+
+    /**
+       Evaluate an XPath 3.1 expression with parameters, namespaces, permissions...
+       @param xpath The expression.
+       @param xp The settings, null for none.
+       @return The items of the result, see select3(String).
+       @throws BadXPathException if the expression cannot be compiled or evaluated, code() is the reason.
+    */
+    public Sequence select3(String xpath, XPath3 xp) throws BadXPathException
+    {
+        return (xp != null ? xp : new XPath3()).select(xpath, (XmlNode)node_);
+    }
+
+    /**
        Perform a callback for each node matching the xpath expression.
        Prefer select, which needs no callback.
        @param xpath An xpath, for example: //book
