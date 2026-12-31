@@ -295,4 +295,24 @@ public class XmlDocument extends XmlNode implements XMQDoc
     {
         return html_ ? "html_document" : "document";
     }
+
+    private XsltOutput xslt_output;
+
+    /**
+     * How to write the result of a transform.
+     * @return The output, null when the document is not a result.
+     */
+    public XsltOutput xsltOutput()
+    {
+        return xslt_output;
+    }
+
+    /**
+     * Set how to write the result of a transform.
+     * @param o The output.
+     */
+    public void setXsltOutput(XsltOutput o)
+    {
+        xslt_output = o;
+    }
 }

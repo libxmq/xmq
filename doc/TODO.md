@@ -458,11 +458,15 @@ xmq --ixml-fail-silent --ixml=g.ixml -i x; echo $?     # 0
 xmqj --ixml-fail-silent --ixml=g.ixml -i x; echo $?    # 1, as without the option
 ```
 
-## A public api for transforms in Java
+## The public Java api only reads xmq
 
-Java can only transform with the command `:transform`, C has `xmqCompileXslt` and `xmqTransform` for XSLT 1.0 and 3.0. Add a public class `Xslt`
-with the same functions, for both versions (D167): settings with a loader, messages, results and packages, parameters (also documents), the initial
-template or mode, the output directory, `transform` and `save`, and an exception with the code of the error.
+`parseBuffer` and `parseFile` of `org.libxmq.XMQ` say that they read XMQ/XML/HTML/JSON/CLINES, but only xmq is read. Xml works as a fragment in xmq, without
+the whitespace between its elements, and with `setTrimNone(true)` with the xml parser. Json and html are not detected, `Main.load` does it for `xmqj`.
+`InputSettings.setNoMerge` is not used either.
+
+```java
+new XMQ().parseBuffer("{\"a\":1}", new InputSettings()); // ParseException
+```
 
 ## Keep the types of an XPath 3.1 result in the DOM
 

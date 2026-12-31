@@ -82,14 +82,8 @@ final class Cli
         int with_file; // replace-entity --with-file (1) or --with-text-file (2)
         String with_file_value; // The file of the older form --with-file=FILE.
         // transform: the compiled stylesheet and the parameters NAME=VALUE NAME:=VALUE NAME@=FILE (xpath expressions).
-        // One of xslt (version 1.0) and xslt30 (version 2.0 and later) is set.
-        org.libxmq.imp.xml.libxslt1.Stylesheet xslt;
-        org.libxmq.imp.xml.xslt30.Xslt30Command xslt30;
-        /** What xslt can read and write. */
-        FilePermissions xslt_permissions;
+        XsltEngine xslt;
         final java.util.LinkedHashMap<String, String> xslt_params = new java.util.LinkedHashMap<>();
-        // The document of each parameter of xslt during the transform, null for the others.
-        final List<XmlDocument> xslt_param_docs = new ArrayList<>();
         // The documents of the parameters NAME@=FILE, by their uri xmq-param:NAME.
         final java.util.LinkedHashMap<String, XmlDocument> param_docs = new java.util.LinkedHashMap<>();
         String shell; // for-each3 --shell=COMMAND
@@ -1479,7 +1473,7 @@ final class Cli
     static boolean isPackageDoc(XmlDocument doc)
     {
         XmlElement root = doc.rootElement();
-        return root != null && XSL_NS.equals(org.libxmq.imp.xml.XmlDomApi.nodeNsUri(root)) && root.name().equals("package");
+        return root != null && XsltEngine.XSL_NS.equals(org.libxmq.imp.xml.XmlDomApi.nodeNsUri(root)) && root.name().equals("package");
     }
 
     /** --package=FILE or --package=DIR, a directory gives all packages in it, in the order of their
@@ -1597,182 +1591,36 @@ final class Cli
         if (!compileXslt(c, src, packages)) throw fail("xmq: the stylesheet " + what + " cannot be compiled");
     }
 
-    static final String XSL_NS = "http://www.w3.org/1999/XSL/Transform";
-
-    /** Whether the stylesheet has the version 2.0 or later, like xmq_xslt_is_later in the C version. */
-    static boolean isLaterXslt(XmlDocument src)
-    {
-        XmlNode root = src.firstChild();
-        while (root != null && !(root instanceof XmlElement)) root = root.next();
-        if (root == null) return false;
-        boolean is_xsl = XSL_NS.equals(org.libxmq.imp.xml.XmlDomApi.nodeNsUri(root));
-        if (is_xsl && root.name().equals("package")) return true;
-        org.libxmq.imp.xml.XmlAttr version = org.libxmq.imp.xml.XmlDomApi.nodeGetAttr(root, "version", is_xsl ? null : XSL_NS);
-        if (version == null) return false;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*([0-9]+)").matcher(version.value());
-        return m.find() && new java.math.BigInteger(m.group(1)).compareTo(java.math.BigInteger.TWO) >= 0;
-    }
-
     /** Compile the stylesheet of the transform with its packages and the named ones, like cli_compile_xslt
         in the C version. The version decides the engine. Returns false after a message. */
     boolean compileXslt(Command c, XmlDocument src, List<XmlDocument> named_packages) throws Exit
     {
         List<XmlDocument> packages = new ArrayList<>(c.packages);
         packages.addAll(named_packages);
-        java.util.function.Function<String, XmlDocument> named = uses_names ? this::namedCopy : null;
         // The engine reads the files, the loader only the documents xmq:NAME.
-        if (named != null) permissions.setLoaderPrefix("xmq:");
-        if (isLaterXslt(src))
-        {
-            c.xslt30 = org.libxmq.imp.xml.xslt30.Xslt30Command.compile(src, packages,
-                named == null ? null : uri -> namedLoaded(named.apply(uri.substring(4)), uri), permissions,
-                m -> System.err.print(m));
-            return c.xslt30 != null;
-        }
-        c.xslt_permissions = permissions.copy();
-        c.xslt_permissions.addNamed(src.url());
-        c.xslt = compileXslt1(src, named, c.xslt_param_docs, c.xslt_permissions);
-        if (c.xslt == null) return false;
-        if (!packages.isEmpty()) throw fail("xmq: --package needs a stylesheet of version 2.0 or later");
+        if (uses_names) permissions.setLoaderPrefix("xmq:");
+        XsltEngine x = new XsltEngine(uses_names ? uri -> namedCopy(uri.substring(4)) : null, permissions, m -> System.err.print(m), null);
+        if (!x.compile(src, packages)) return false;
+        if (!x.isLater() && !packages.isEmpty()) throw fail("xmq: --package needs a stylesheet of version 2.0 or later");
+        c.xslt = x;
         return true;
-    }
-
-    /** The document of an uri in a stylesheet, those of xmq:NAME come from named, which can be null. */
-    static XmlDocument loadUri(java.util.function.Function<String, XmlDocument> named, org.libxmq.imp.xml.libxslt1.Stylesheet style, FilePermissions permissions, String uri, int type)
-    {
-        return named != null && uri != null && uri.startsWith("xmq:")
-            ? namedLoaded(named.apply(uri.substring(4)), uri) : xsltLoader(style, permissions, uri, type);
-    }
-
-    /** Like xmqCompileXslt(stylesheet, settings) in the C version for the version 1.0. */
-    static org.libxmq.imp.xml.libxslt1.Stylesheet compileXslt1(XmlDocument src, java.util.function.Function<String, XmlDocument> named, List<XmlDocument> param_docs, FilePermissions permissions)
-    {
-        // A copy of the stylesheet, the compiler changes it.
-        XmlDocument dom = new XmlDocument();
-        if (src.version() != null) dom.setVersion(src.version());
-        if (src.encoding() != null) dom.setEncoding(src.encoding());
-        if (src.url() != null) dom.setUrl(src.url());
-        for (XmlNode n = src.firstChild(); n != null; n = n.next())
-        {
-            XmlNode copy = org.libxmq.imp.xml.XmlDomApi.nodeCopy(dom, n, true);
-            org.libxmq.imp.xml.XmlDomApi.nodeAppendChild(dom, copy);
-        }
-        for (XmlNode n = dom.firstChild(); n != null; n = n.next())
-        {
-            if (n instanceof XmlElement) org.libxmq.imp.xml.XmlDomApi.nodeReconcileNs(n);
-        }
-        org.libxmq.imp.xml.libxslt1.Stylesheet[] style = new org.libxmq.imp.xml.libxslt1.Stylesheet[1];
-        org.libxmq.imp.xml.libxslt1.Settings settings = new org.libxmq.imp.xml.libxslt1.Settings();
-        settings.message_callback = m -> System.err.print(m);
-        settings.loader = (uri, type) ->
-        {
-            // The document of a parameter, see transform. The transform can change what it loads.
-            boolean param = type == org.libxmq.imp.xml.libxslt1.Settings.LOAD_DOCUMENT && style[0] != null && uri != null && uri.matches("xmq-param:[0-9]{1,9}");
-            if (!param) return loadUri(named, style[0], permissions, uri, type);
-            int i = Integer.parseInt(uri.substring(10));
-            XmlDocument d = param_docs != null && i < param_docs.size() ? param_docs.get(i) : null;
-            return d != null ? org.libxmq.imp.xml.libxslt1.Transform.copyDoc(d) : null;
-        };
-        // xmq_xslt_may_write
-        settings.may_write = file ->
-        {
-            if (FilePermissions.permitsWriting(permissions, file, null)) return true;
-            System.err.print("xmq: " + file + " cannot be written without --permit-writing-files\n");
-            return false;
-        };
-        style[0] = org.libxmq.imp.xml.libxslt1.Xslt.compile(dom, settings);
-        return style[0];
-    }
-
-    /** The document of xmq:NAME has the uri as its url, like the documents of a loader in C. */
-    static XmlDocument namedLoaded(XmlDocument d, String uri)
-    {
-        if (d != null) d.setUrl(uri);
-        return d;
-    }
-
-    /** Like xmq_xslt_loader in the C version. */
-    static XmlDocument xsltLoader(org.libxmq.imp.xml.libxslt1.Stylesheet style, FilePermissions permissions, String uri, int type)
-    {
-        // document('') of a stylesheet without url: the stylesheet itself.
-        if (type == org.libxmq.imp.xml.libxslt1.Settings.LOAD_DOCUMENT && (uri == null || uri.isEmpty()) && style != null)
-        {
-            return org.libxmq.imp.xml.libxslt1.Transform.copyStylesheetDoc(style);
-        }
-        String path = uri;
-        if (path.startsWith("file://"))
-        {
-            path = path.substring(7);
-            if (path.startsWith("localhost/")) path = path.substring(9);
-        }
-        // Like libxml2, an uri reference with %XX escapes is a file name once unescaped.
-        if (path.indexOf(':') < 0 && path.indexOf('%') >= 0 && !Files.isRegularFile(Path.of(path)))
-        {
-            String u = org.libxmq.imp.xml.XmlUri.unescapeString(path, -1);
-            if (u != null) path = u;
-        }
-        FilePermissions.Kind kind = type == org.libxmq.imp.xml.libxslt1.Settings.LOAD_DOCUMENT ? FilePermissions.Kind.DOCUMENT : FilePermissions.Kind.INCLUDE;
-        if (!FilePermissions.permitsReading(permissions, kind, path))
-        {
-            System.err.print("xmq: " + path + " cannot be read without --permit-reading-files\n");
-            return null;
-        }
-        String[] error = new String[1];
-        XmlDocument d = loadForXslt(path, null, error);
-        if (d == null)
-        {
-            if (error[0] != null) System.err.print(error[0]);
-            return null;
-        }
-        d.setUrl(uri);
-        return d;
     }
 
     /** Like cmd_transform in the C version. */
     XmlDocument transform(XmlDocument doc, Command c, String source) throws Exit
     {
-        if (c.xslt == null && c.xslt30 == null && (c.xslt_src != null || c.xslt_ref != null)) compileLater(c);
-        // The parameters that are documents, see docParam.
-        java.util.Map<String, XmlDocument> param_docs = new java.util.LinkedHashMap<>();
+        if (c.xslt == null && (c.xslt_src != null || c.xslt_ref != null)) compileLater(c);
         for (var e : c.xslt_params.entrySet())
         {
+            // The value can stand for a document, see docParam.
             XmlDocument d = c.param_docs.get("xmq-param:" + e.getKey());
-            if (d != null && e.getValue().equals(docParamValue(e.getKey()))) param_docs.put(e.getKey(), d);
+            if (d != null && e.getValue().equals(docParamValue(e.getKey()))) c.xslt.setParamDoc(e.getKey(), d);
+            else c.xslt.setParamXPath(e.getKey(), e.getValue());
         }
-        if (c.xslt30 != null)
-        {
-            // The base of the uris in the document is its name, which can be a file name.
-            String old_url = doc.url();
-            doc.setUrl("-".equals(source) ? null : source);
-            java.util.Map<String, String> xpaths = new java.util.LinkedHashMap<>(c.xslt_params);
-            xpaths.keySet().removeAll(param_docs.keySet());
-            XmlDocument out = c.xslt30.transform(doc, xpaths, param_docs, c.output_dir);
-            doc.setUrl(old_url);
-            if (out == null) throw new Exit(1);
-            XsltSupport.replaceTransformMarkers(out, source);
-            return out;
-        }
-        if (c.output_dir != null) throw fail("xmq: --output-dir needs a stylesheet of version 2.0 or later");
-        String[] params = new String[2 * c.xslt_params.size()];
-        int k = 0;
-        c.xslt_param_docs.clear();
-        for (var e : c.xslt_params.entrySet())
-        {
-            // XSLT 1.0 only has parameters that are expressions, the loader gives it the document.
-            params[k++] = e.getKey();
-            params[k] = param_docs.containsKey(e.getKey()) ? "document('xmq-param:" + k / 2 + "')" : e.getValue();
-            c.xslt_param_docs.add(param_docs.get(e.getKey()));
-            k++;
-        }
-        // Documents parsed by xmq have no url in the C version, relative uris in document()
-        // are resolved against the current directory.
-        String url = doc.url();
-        doc.setUrl(null);
-        c.xslt_permissions.setSource(source);
-        XmlDocument result = org.libxmq.imp.xml.libxslt1.Transform.applyStylesheet(c.xslt, doc, params.length == 0 ? null : params, null);
-        // In XSLT 1.0 a document that cannot be read is only a warning, but a refused file is an error.
-        if (c.xslt_permissions.takeRefused()) result = null;
-        doc.setUrl(url);
+        if (c.output_dir != null && !c.xslt.isLater()) throw fail("xmq: --output-dir needs a stylesheet of version 2.0 or later");
+        c.xslt.setOutputDir(c.output_dir);
+        // The base of the uris in the document is its name, which can be a file name.
+        XmlDocument result = c.xslt.transform(doc, "-".equals(source) ? null : source);
         // A transform that fails, eg xsl:message(terminate=yes) or a dynamic error, has printed
         // its messages already; it stops the commands with the exit code 1.
         if (result == null) throw new Exit(1);

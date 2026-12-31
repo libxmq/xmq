@@ -201,7 +201,8 @@ not.
 
 ## Other languages
 
-- Java keeps exceptions: a status becomes a thrown exception with the message.
+- Java keeps exceptions: a status becomes a thrown exception with the message. `Query.select3` is `xmqSelect3`, and `Xslt` with `XsltSettings`
+  is `XMQXslt`: `Xslt.compile(stylesheet).setParam("title", "Hi").transform(doc)`.
 - The wasm/TypeScript api returns `{ status, value }` for a function with a trailing
   out-parameter, the field named after its type, eg `const { status, doc } = xmqOf(s)` and
   `xmqSelect(doc, xpath).selection`. The `xmqParse*` functions return the status.

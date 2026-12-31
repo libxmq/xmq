@@ -22,6 +22,8 @@ import org.libxmq.imp.xml.XmlDocument;
 import org.libxmq.imp.xml.XmlDomApi;
 import org.libxmq.imp.xml.XmlNode;
 import org.libxmq.imp.xml.XmlUri;
+import org.libxmq.imp.xml.XsltOutput;
+import org.libxmq.imp.xml.libxslt1.Transform;
 import org.libxmq.imp.xml.xpath31.XPath31Host;
 import org.libxmq.imp.xml.xpath31.XPath31Serialize;
 import org.libxmq.imp.xml.xslt30.Xslt30.Param;
@@ -38,54 +40,78 @@ import org.libxmq.imp.xml.xslt30.Xslt30.Stylesheet;
  */
 public final class Xslt30Command
 {
+    /** Gets the results of xsl:result-document. */
+    public interface Results
+    {
+        /**
+         * Store a result.
+         * @param uri Its absolute uri.
+         * @param result The result.
+         * @param text The result serialized as the stylesheet asks for.
+         * @throws IOException When it cannot be stored, then the transform fails.
+         */
+        void result(String uri, XmlDocument result, byte[] text) throws IOException;
+    }
+
     private final Function<String, XmlDocument> loader; // null for files.
     private final Consumer<String> message;             // Gets the messages, each ends with a newline.
     private final FilePermissions permissions;          // Never null.
+    private final Results results;                      // null for files.
     private Stylesheet style;
+    private String code;                                // Of the last error, null when it has none.
 
-    private Xslt30Command(Function<String, XmlDocument> loader, FilePermissions permissions, Consumer<String> message)
+    /**
+     * Nothing is compiled yet.
+     * @param loader Reads the modules and the documents by their uris, null for files.
+     * @param permissions What the stylesheet can read and write, it is copied.
+     * @param message Gets the messages of the compile and of the transforms.
+     * @param results Gets the results of xsl:result-document, null for files.
+     */
+    public Xslt30Command(Function<String, XmlDocument> loader, FilePermissions permissions, Consumer<String> message, Results results)
     {
         this.permissions = permissions.copy();
         this.loader = loader;
         this.message = message;
+        this.results = results;
+    }
+
+    /** The code of the error when the last compile, transform or save failed, null if it has none. */
+    public String errorCode()
+    {
+        return code;
     }
 
     /**
      * Compile the stylesheet.
      * @param stylesheet The stylesheet, its url is the base of its relative uris.
      * @param packages The packages that xsl:use-package can use, found by their names.
-     * @param loader Reads the modules and the documents by their uris, null for files.
-     * @param permissions What the stylesheet can read and write, it is copied.
-     * @param message Gets the messages of the compile and of the transforms.
-     * @return The stylesheet, or null after a message.
+     * @return False after a message.
      */
     // xmq_compile_xslt30
-    public static Xslt30Command compile(XmlDocument stylesheet, List<XmlDocument> packages,
-                                        Function<String, XmlDocument> loader, FilePermissions permissions,
-                                        Consumer<String> message)
+    public boolean compile(XmlDocument stylesheet, List<XmlDocument> packages)
     {
-        Xslt30Command x = new Xslt30Command(loader, permissions, message);
-        x.permissions.addNamed(stylesheet.url());
-        for (XmlDocument p : packages) x.permissions.addNamed(p.url());
+        permissions.addNamed(stylesheet.url());
+        for (XmlDocument p : packages) permissions.addNamed(p.url());
         Settings settings = new Settings();
-        settings.permissions = x.permissions;
+        settings.permissions = permissions;
         if (loader != null) settings.loader = loader::apply;
         settings.packages.addAll(packages);
         try
         {
-            x.style = Xslt30Compile.compile(stylesheet, settings);
-            return x;
+            style = Xslt30Compile.compile(stylesheet, settings);
+            return true;
         }
         catch (Xslt30Error e)
         {
-            x.error(e);
-            return null;
+            error(e);
+            return false;
         }
     }
 
     // xmq_xslt30_error
     private void error(Xslt30Error e)
     {
+        code = e.notImplemented || e.code.isEmpty() ? null : e.code;
         String where = "";
         if (!e.uri.isEmpty()) where = e.uri + (e.line != 0 ? ":" + e.line : "") + ": ";
         message.accept(where + (e.notImplemented ? "not implemented: " : "error " + e.code + ": ") + e.text + "\n");
@@ -142,14 +168,15 @@ public final class Xslt30Command
             for (Param p : r.start.params) callers |= p.document != null && dom == XmlDomApi.nodeDom(p.document);
             if (callers) dom = copyResult(document);
             else Xslt30Tree.takeResult(dom);
-            // The serialization parameters are not used by the commands, but they can be wrong.
-            Xslt30Output.options(r, result);
+            int type = method.equals("text") ? Transform.OUTPUT_TEXT : method.equals("html") ? Transform.OUTPUT_HTML : Transform.OUTPUT_XML;
+            dom.setXsltOutput(new XsltOutput(type, Xslt30Output.encoding(result), Xslt30Output.options(r, result)));
             return dom;
         }
         // A map or an array is not a tree.
         String text = Xslt30Output.serialize(r, result);
         XmlDocument dom = XmlDomApi.domNew();
         if (!text.isEmpty()) XmlDomApi.nodeAppendChild(dom, XmlDomApi.nodeNewText(dom, text));
+        dom.setXsltOutput(new XsltOutput(Transform.OUTPUT_TEXT, Xslt30Output.encoding(result), null));
         return dom;
     }
 
@@ -250,11 +277,13 @@ public final class Xslt30Command
     {
         List<byte[]> texts = new ArrayList<>();
         List<String> files = new ArrayList<>();
+        List<XmlDocument> docs = new ArrayList<>();
         for (Result d = first; d != null; d = d.next)
         {
             try
             {
                 texts.add(Xslt30Output.encode(Xslt30Output.serialize(r, d), Xslt30Output.encoding(d)));
+                if (results != null) docs.add(resultDoc(r, d));
             }
             catch (Xslt30Error e)
             {
@@ -262,6 +291,7 @@ public final class Xslt30Command
                 error(hasPlace ? new Xslt30Error(e.code, e.text, e.notImplemented, d.at.uri, d.at.line, null) : e);
                 return false;
             }
+            if (results != null) continue;
             String file = file(d.uri);
             if (file == null)
             {
@@ -269,6 +299,19 @@ public final class Xslt30Command
                 return false;
             }
             files.add(file);
+        }
+        int k = 0;
+        for (Result d = first; results != null && d != null; d = d.next, k++)
+        {
+            try
+            {
+                results.result(d.uri, docs.get(k), texts.get(k));
+            }
+            catch (IOException e)
+            {
+                message.accept("error: cannot write " + d.uri + (e.getMessage() != null ? ": " + e.getMessage() : "") + "\n");
+                return false;
+            }
         }
         for (String file : files)
         {
@@ -289,15 +332,18 @@ public final class Xslt30Command
     /**
      * Transform the document.
      * @param source The document, it is not changed. Its url is the base of its relative uris.
-     * @param params The values of the stylesheet parameters, XPath expressions by their names: NAME or {URI}NAME.
-     * @param paramDocs The parameters that are documents, by their names. They are not changed, their
-     *                  urls are the names of their files, or null.
+     * @param params The values of the stylesheet parameters by their names, NAME or {URI}NAME: an XPath
+     *               expression (String), or a document (XmlDocument). A document is not changed, its url is
+     *               the name of its file, or null.
+     * @param template The template to start with, NAME or {URI}NAME, or null.
+     * @param mode The mode to start with, or null.
      * @param outputDir Where xsl:result-document writes its files, null for the current directory.
      * @return The principal result, or null after a message.
      */
     // xmq_transform_xslt30
-    public XmlDocument transform(XmlDocument source, Map<String, String> params, Map<String, XmlDocument> paramDocs, String outputDir)
+    public XmlDocument transform(XmlDocument source, Map<String, Object> params, String template, String mode, String outputDir)
     {
+        code = null;
         Start start = new Start();
         start.source = source;
         permissions.setSource(source != null ? source.url() : null);
@@ -330,20 +376,27 @@ public final class Xslt30Command
             start.loader = loader::apply;
             start.compile.loader = loader::apply;
         }
-        for (Map.Entry<String, String> e : params.entrySet())
+        if (template != null)
         {
-            Param p = param(e.getKey());
-            p.select = e.getValue();
-            start.params.add(p);
+            Param t = param(template);
+            start.templateUri = t.uri;
+            start.templateName = t.local;
+        }
+        if (mode != null)
+        {
+            Param m = param(mode);
+            start.modeUri = m.uri;
+            start.mode = m.local;
         }
         // A document has the uri of its file during the transform.
         Map<XmlDocument, String> urls = new IdentityHashMap<>();
-        for (Map.Entry<String, XmlDocument> e : paramDocs.entrySet())
+        for (Map.Entry<String, Object> e : params.entrySet())
         {
-            XmlDocument d = e.getValue();
             Param p = param(e.getKey());
-            p.document = d;
             start.params.add(p);
+            if (e.getValue() instanceof String select) p.select = select;
+            if (!(e.getValue() instanceof XmlDocument d)) continue;
+            p.document = d;
             if (d == source || d.url() == null || urls.containsKey(d)) continue;
             urls.put(d, d.url());
             d.setUrl(paramUri(d.url()));
@@ -363,6 +416,27 @@ public final class Xslt30Command
         finally
         {
             for (Map.Entry<XmlDocument, String> e : urls.entrySet()) e.getKey().setUrl(e.getValue());
+        }
+    }
+
+    /** The result as text in its encoding, or null after a message. */
+    // xmq_save_xslt30_result
+    public byte[] save(XmlDocument result)
+    {
+        code = null;
+        XsltOutput o = result.xsltOutput();
+        String encoding = o != null && o.encoding() != null ? o.encoding() : "UTF-8";
+        try
+        {
+            String text = o != null && o.encoding() != null && o.options() == null
+                ? XmlDomApi.nodeStringValue(result)
+                : Xslt30Output.serializeDocument(o != null && o.options() != null ? o.options() : "map { 'omit-xml-declaration': false() }", result);
+            return Xslt30Output.encode(text != null ? text : "", encoding);
+        }
+        catch (Xslt30Error e)
+        {
+            error(e);
+            return null;
         }
     }
 

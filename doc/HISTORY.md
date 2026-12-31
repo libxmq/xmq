@@ -967,3 +967,8 @@ Stylesheets, XPath 3.1 expressions and schemas read and write no files without `
 
 `xmqSetXsltParamDoc`, `xmqSetXsltStart` and `xmqXsltErrorCode` (`tests/test_018_xslt_api.c`). `NAME@=FILE` of `:transform` uses the first one, in `xmqj`
 too: it works with a 3.0 stylesheet, and the file needs no permission.
+
+## 2026-12-31 XSLT in the Java api
+
+`Xslt`, `XsltSettings` and `XsltException` for XSLT 1.0 and 3.0, `tests/java/XsltTests.java` has the cases of the C tests. `:transform` of `xmqj` uses the
+same class, `XsltEngine`. `InputSettings.setTrimNone(true)` now keeps the whitespace of xml, it did nothing.
